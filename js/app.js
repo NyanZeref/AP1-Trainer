@@ -88,7 +88,7 @@
     });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(wrap);
-    wrap.querySelector('button.primary, button').focus();
+    (wrap.querySelector('button.primary') || wrap.querySelector('button')).focus();
   }
 
   const key = (t, p, fd) => t.id + '.' + p.id + '.' + fd.id;
@@ -141,6 +141,7 @@
   function route() {
     clearInterval(timerHandle);
     const h = location.hash || '#/';
+    if (h === '#/info') { renderInfo(); window.scrollTo(0, 0); return; }
     if (h.startsWith('#/quiz')) {
       AP1.quiz.render(app, h, { get: () => data, save });
       window.scrollTo(0, 0);
@@ -207,6 +208,60 @@
         <button class="btn primary" data-act="start" data-set="${esc(set.id)}" data-mode="exam">${exam ? 'Klausur' : 'Test'}<small>${set.durationMin ? set.durationMin + ' Min.' : 'ohne Zeitlimit'}</small></button>
         <button class="btn" data-act="start" data-set="${esc(set.id)}" data-mode="practice">Üben<small>mit Feedback</small></button>
       </div></article>`;
+  }
+
+  // ------------------------------------------------------------ Über & Datenschutz
+  function storedSummary() {
+    const atts = Object.values(data.attempts || {});
+    const quiz = Object.keys(data.quiz || {}).length;
+    const parts = [];
+    parts.push(`${atts.length} ${atts.length === 1 ? 'Durchgang' : 'Durchgänge'} (Prüfungen und Trainings) mit Ihren Antworten`);
+    parts.push(`Lernstand für ${quiz} ${quiz === 1 ? 'Begriff' : 'Begriffe'} im Begriffs-Quiz`);
+    if (data.settings && data.settings.examDate) parts.push('Ihr Prüfungstermin');
+    parts.push('Einstellungen (z. B. Quiz-Auswahl, ausgeblendete Hinweise)');
+    return parts;
+  }
+
+  function renderInfo() {
+    document.title = 'Über & Datenschutz – AP1-Trainer';
+    app.innerHTML = `${AP1.nav('')}
+      <article class="info">
+        <h1>Über den AP1-Trainer & Datenschutz</h1>
+
+        <h2>Was ist der AP1-Trainer?</h2>
+        <p>Eine kostenlose Lernhilfe zur Vorbereitung auf Teil 1 der Abschlussprüfung in den IT-Berufen. Sie bietet Prüfungssimulationen mit Klausur- und Übungsmodus, Themen-Trainings und ein Begriffs-Quiz. Die Rechenaufgaben werden bei jedem Durchgang mit neuen Zahlen erzeugt.</p>
+
+        <h2>Datenschutz in Kürze</h2>
+        <ul class="info-checks">
+          <li><strong>Keine Anmeldung:</strong> Es gibt keine Benutzerkonten. Sie müssen weder Namen noch E-Mail-Adresse angeben.</li>
+          <li><strong>Keine Übertragung Ihrer Eingaben:</strong> Antworten, Ergebnisse und Lernstand werden nicht an einen Server gesendet. Die gesamte Auswertung läuft in Ihrem Browser.</li>
+          <li><strong>Kein Tracking:</strong> Keine Cookies, keine Analyse- oder Statistikdienste, keine Werbung.</li>
+          <li><strong>Keine fremden Inhalte:</strong> Es werden keine Schriften, Skripte oder Bilder von anderen Anbietern nachgeladen.</li>
+        </ul>
+
+        <h2>Was wird wo gespeichert?</h2>
+        <p>Damit Sie Ihren Fortschritt nicht verlieren, speichert die Seite folgende Daten im <strong>lokalen Speicher Ihres Browsers</strong> (localStorage) – nur auf diesem Gerät und nur in diesem Browser:</p>
+        <ul>${storedSummary().map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+        <p>Für die Offline-Nutzung legt der Browser außerdem eine Kopie der Programmdateien (HTML, CSS, JavaScript, Icons) ab. Darin sind keine persönlichen Daten enthalten.</p>
+        <p>Niemand außer Ihnen – auch nicht die Betreiber der Seite – kann diese Daten einsehen. Sie verschwinden, wenn Sie die Browserdaten für diese Seite löschen. Mit <a href="#/verlauf">„Fortschritt exportieren“</a> können Sie sie als Datei sichern.</p>
+        <div class="info-delete">
+          <button class="btn small" data-act="wipe">Alle meine Daten in diesem Browser löschen</button>
+          <span class="muted small">Löscht Durchgänge, Quiz-Fortschritt, Prüfungstermin und Einstellungen. Kann nicht rückgängig gemacht werden.</span>
+        </div>
+
+        <h2>Hosting</h2>
+        <p>Die Seite wird über <strong>GitHub Pages</strong> (GitHub, Inc.) bereitgestellt. Wie bei jeder Website erhält der Server beim Aufruf technisch notwendige Verbindungsdaten wie Ihre IP-Adresse, den Zeitpunkt und die angeforderte Datei. GitHub verarbeitet diese Daten zur Bereitstellung und Absicherung des Dienstes. Näheres steht in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Datenschutzerklärung von GitHub</a>. Nach der Installation als App bzw. nach dem ersten Besuch funktioniert die Seite auch ohne weitere Aufrufe des Servers.</p>
+
+        <h2>Inhalte und Urheberrecht</h2>
+        <p>Die Aufgaben sind <strong>eigenständig erstellte Übungsvarianten</strong>. Sie orientieren sich an Themen und Aufbau früherer Prüfungen, verwenden aber eigene Szenarien, Formulierungen, Grafiken und Zahlenwerte. Originalaufgaben oder -lösungen werden nicht wiedergegeben.</p>
+        <p>Der AP1-Trainer ist ein privates Lernangebot und steht in <strong>keiner Verbindung zur IHK, zur ZPA oder zu Prüfungsausschüssen</strong>. Es handelt sich nicht um offizielle Prüfungsaufgaben.</p>
+
+        <h2>Keine Gewähr</h2>
+        <p>Die Inhalte wurden sorgfältig erstellt und automatisch geprüft. Trotzdem können Fehler vorkommen. Die Ergebnisse und Noten sind eine Orientierung und keine Prognose für die echte Prüfung. Wenn Ihnen ein Fehler auffällt, melden Sie ihn bitte der Person, von der Sie den Link zu dieser Seite erhalten haben.</p>
+
+        <p class="muted small">Stand dieser Hinweise: 29.11.2026</p>
+        <p><a class="btn" href="#/">← Zurück zur Übersicht</a></p>
+      </article>`;
   }
 
   // ------------------------------------------------------------ App-Installation & Offline
@@ -905,6 +960,23 @@
       installPrompt = null;
       p.prompt();
       p.userChoice.finally(() => renderHome());
+      return;
+    }
+    if (act === 'wipe') {
+      showDialog({
+        title: 'Alle Daten löschen?',
+        body: `<p>Damit werden in diesem Browser gelöscht:</p><ul class="dlg-facts">${storedSummary().map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p>Das lässt sich nicht rückgängig machen. Sichern Sie Ihren Fortschritt vorher bei Bedarf über „Fortschritt exportieren“.</p>`,
+        buttons: [
+          { label: 'Ja, alles löschen', run: () => {
+            data = { version: 1, attempts: {} };
+            instances.clear();
+            save();
+            flash = 'Alle Daten in diesem Browser wurden gelöscht.';
+            location.hash = '#/verlauf';
+          } },
+          { label: 'Abbrechen', primary: true, run: () => {} },
+        ],
+      });
       return;
     }
     if (act === 'plan-skip' || act === 'plan-never') {

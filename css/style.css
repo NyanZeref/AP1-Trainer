@@ -262,6 +262,19 @@ pre.sql { background: var(--surface-2); padding: .6rem .9rem; border-radius: 8px
 table.grade-table { max-width: 520px; }
 table.grade-table tr.mine td { background: var(--accent); color: var(--accent-text); }
 
+/* Fußbereich & Info-Seite */
+.sitefoot { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; color: var(--muted); font-size: .85rem; padding-block: 0 2rem; margin-top: -2rem; }
+.sitefoot a { color: var(--muted); }
+.sitefoot a:hover { color: var(--accent); }
+.info { max-width: 760px; }
+.info h1 { font-size: 1.6rem; margin: .5rem 0 1rem; }
+.info h2 { font-size: 1.15rem; margin: 1.6rem 0 .4rem; }
+.info p, .info li { line-height: 1.6; }
+.info-checks { list-style: none; padding: 0; }
+.info-checks li { position: relative; padding-left: 1.7rem; margin: .4rem 0; }
+.info-checks li::before { content: '✓'; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 800; }
+.info-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .7rem .9rem; margin: .8rem 0; }
+
 /* Dialog */
 .dlg-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(10, 12, 16, .55); display: grid; place-items: center; padding: 16px; }
 .dlg { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.35); width: min(100%, 520px); padding: 20px 22px; }
