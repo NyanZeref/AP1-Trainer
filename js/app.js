@@ -310,8 +310,40 @@
     return `<header class="topnav">
       <a class="brand" href="#/">AP1-Trainer<span class="netbadge" title="Keine Internetverbindung – die App läuft aus dem Offline-Speicher">offline</span></a>
       <nav class="maintabs">${TABS.map(([href, label]) => `<a href="${href}" class="${href === active ? 'active' : ''}">${label}</a>`).join('')}</nav>
+      ${displayBtn()}
     </header>`;
   };
+
+  // ------------------------------------------------------------ Anzeige (Hell/Dunkel, Schriftgröße)
+  const displayBtn = () => `<button type="button" class="dispbtn" data-display title="Anzeige: Hell/Dunkel und Schriftgröße" aria-label="Anzeige: Hell/Dunkel und Schriftgröße">Aa</button>`;
+  const THEME_LABELS = { auto: ['Automatisch', 'wie im System eingestellt'], light: ['Hell', ''], dark: ['Dunkel', ''] };
+  const SIZE_LABELS = { s: 'Klein', m: 'Normal', l: 'Groß', xl: 'Sehr groß' };
+
+  function displayDialog() {
+    const cur = AP1.display.read();
+    const radios = (name, list, label) => list.map((v) => `<label class="seg${cur[name] === v ? ' on' : ''}${name === 'size' ? ' fs-' + v : ''}">
+        <input type="radio" name="disp-${name}" value="${v}"${cur[name] === v ? ' checked' : ''}>${label(v)}</label>`).join('');
+    const dlg = showDialog({
+      title: 'Anzeige',
+      body: `<fieldset class="dlg-field"><legend>Farbschema</legend><div class="segs">${radios('theme', AP1.display.THEMES, (v) => THEME_LABELS[v][0] + (THEME_LABELS[v][1] ? `<small>${THEME_LABELS[v][1]}</small>` : ''))}</div></fieldset>
+        <fieldset class="dlg-field"><legend>Schriftgröße</legend><div class="segs">${radios('size', AP1.display.SIZES, (v) => `<span class="fs-demo">Aa</span>${SIZE_LABELS[v]}`)}</div></fieldset>
+        <p class="small muted">Die Einstellung gilt nur in diesem Browser. Zusätzlich können Sie mit Strg + Mausrad bzw. Strg + Plus/Minus zoomen.</p>`,
+      buttons: [{ label: 'Fertig', primary: true, run: () => {} }],
+    });
+    dlg.wrap.addEventListener('change', (e) => {
+      const r = e.target.closest('input[type=radio]');
+      if (!r) return;
+      const key = r.name === 'disp-theme' ? 'theme' : 'size';
+      const pref = Object.assign(AP1.display.read(), { [key]: r.value });
+      data.settings = Object.assign({}, data.settings, { display: pref });
+      save();
+      AP1.display.apply(pref);
+      dlg.wrap.querySelectorAll(`input[name="${r.name}"]`).forEach((x) => x.closest('.seg').classList.toggle('on', x.checked));
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-display]')) { e.preventDefault(); displayDialog(); }
+  });
 
   function currentTab() {
     const h = location.hash || '#/';
@@ -356,7 +388,7 @@
     parts.push(`${atts.length} ${atts.length === 1 ? 'Durchgang' : 'Durchgänge'} (Prüfungen und Trainings) mit Ihren Antworten`);
     parts.push(`Lernstand für ${quiz} ${quiz === 1 ? 'Begriff' : 'Begriffe'} im Begriffs-Quiz`);
     if (data.settings && data.settings.examDate) parts.push('Ihr Prüfungstermin');
-    parts.push('Einstellungen (z. B. Quiz-Auswahl, ausgeblendete Hinweise)');
+    parts.push('Einstellungen (z. B. Quiz-Auswahl, ausgeblendete Hinweise, Hell/Dunkel und Schriftgröße)');
     return parts;
   }
 
@@ -926,6 +958,7 @@
       <div class="bar">
         <a href="${backLink(att)}" class="back">← Übersicht</a>
         <div class="bar-title">${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${att.group ? ` <span class="badge" title="Gemeinsame Variante – alle in der Gruppe haben dieselben Aufgaben">👥 ${variantCode(att.seed)}</span>` : ''}</div>
+        ${displayBtn()}
         ${dl ? '<div class="timer" id="timer" aria-live="off"></div>' : ''}
         <button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>
       </div>
@@ -1041,6 +1074,7 @@
       <div class="bar">
         <a href="${backLink(att)}" class="back">← Übersicht</a>
         <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${att.group ? ` <span class="badge">👥 ${variantCode(att.seed)}</span>` : ''}</div>
+        ${displayBtn()}
         ${isReview(att) ? '' : '<button class="btn" data-act="share">🔗 Variante teilen</button>'}
         <button class="btn" data-act="start" data-set="${esc(att.setId)}" data-mode="${att.mode}">Neuer Durchgang</button>
       </div>
@@ -1164,6 +1198,7 @@
         buttons: [
           { label: 'Ja, alles löschen', run: () => {
             data = { version: 1, attempts: {} };
+            AP1.display.apply({ theme: 'auto', size: 'm' });
             instances.clear();
             save();
             flash = 'Alle Daten in diesem Browser wurden gelöscht.';

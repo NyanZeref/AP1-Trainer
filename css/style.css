@@ -18,8 +18,10 @@
   --radius: 10px;
   color-scheme: light;
 }
+/* Dunkles Schema: automatisch nach Systemeinstellung, außer „Hell“ ist gewählt –
+   oder fest über den Anzeige-Schalter (data-theme="dark"). Beide Blöcke gleich halten. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #14171b;
     --surface: #1c2025;
     --surface-2: #242930;
@@ -38,13 +40,37 @@
     color-scheme: dark;
   }
 }
+:root[data-theme="dark"] {
+  --bg: #14171b;
+  --surface: #1c2025;
+  --surface-2: #242930;
+  --text: #e6e9ed;
+  --muted: #9aa3ad;
+  --border: #333a42;
+  --accent: #5b9cf5;
+  --accent-text: #0d1117;
+  --ok: #5cc98a;
+  --ok-bg: #173022;
+  --bad: #f08079;
+  --bad-bg: #3a1d1b;
+  --part: #e7b65c;
+  --part-bg: #3a2f17;
+  --term-bg: #0d1013;
+  color-scheme: dark;
+}
+
+/* Schriftgröße (Anzeige-Schalter): alles in rem skaliert mit */
+html { font-size: 100%; }
+html[data-fs="s"] { font-size: 90%; }
+html[data-fs="l"] { font-size: 112.5%; }
+html[data-fs="xl"] { font-size: 125%; }
 
 * { box-sizing: border-box; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px 64px; }
 h1, h2, h3 { line-height: 1.25; }
@@ -230,7 +256,7 @@ table.np-table td.np-open { background: var(--part-bg); color: var(--part); font
 .fig-topo .topo-ico { fill: currentColor; font: 700 14px system-ui, sans-serif; }
 .topo-box { font: 13px/1.35 system-ui, sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; height: 100%; box-sizing: border-box; overflow: hidden; }
 .topo-box strong { display: block; }
-.topo-box code { font-size: 12px; background: none; padding: 0; }
+.topo-box code { font-size: .75rem; background: none; padding: 0; }
 .nsd { border: 2px solid currentColor; max-width: 620px; font: .92rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--surface); }
 .nsd-row { border-top: 1px solid currentColor; padding: .35rem .6rem; min-height: 1.9rem; }
 .nsd > .nsd-row:first-child { border-top: 0; }
@@ -414,14 +440,30 @@ table.qlist td:last-child { white-space: nowrap; }
 
 .pager { display: flex; justify-content: space-between; gap: 12px; margin: 1.5rem 0 1rem; }
 
+/* Anzeige-Schalter */
+.dispbtn { flex: none; margin-left: auto; font: inherit; font-weight: 800; font-size: .95rem; line-height: 1; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .45rem .6rem; cursor: pointer; }
+.dispbtn:hover { border-color: var(--accent); color: var(--accent); }
+.topnav .dispbtn { margin-bottom: .6rem; }
+.bar .dispbtn { margin-left: 0; }
+.segs { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 6px; }
+.dlg-field label.seg { position: relative; flex-direction: column; justify-content: center; gap: 2px; text-align: center; border: 1px solid var(--border); border-radius: 8px; padding: .5rem .4rem; background: var(--surface-2); cursor: pointer; font-weight: 600; }
+.dlg-field label.seg small { font-weight: 400; font-size: .75rem; color: var(--muted); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--surface); }
+.seg:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fs-demo { font-weight: 800; line-height: 1.1; }
+.fs-s .fs-demo { font-size: .9rem; } .fs-m .fs-demo { font-size: 1rem; } .fs-l .fs-demo { font-size: 1.15rem; } .fs-xl .fs-demo { font-size: 1.3rem; }
+
 @media (max-width: 640px) {
   .topnav { padding-top: .9rem; border-bottom: 0; }
   .topnav .brand { padding-bottom: 0; }
-  .maintabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; overflow: visible; }
+  .maintabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; overflow: visible; order: 3; }
+  .topnav .dispbtn { margin-bottom: 0; }
   .maintabs a { text-align: center; border: 1px solid var(--border); border-radius: 8px; padding: .5rem .4rem; background: var(--surface); }
   .maintabs a.active { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 }
 @media (max-width: 560px) {
-  .bar-title { min-width: 0; flex-basis: 100%; order: 3; }
+  .bar-title { min-width: 0; flex-basis: calc(100% - 5rem); order: 3; }
+  .bar .dispbtn { order: 4; margin-left: auto; }
   .score-head .big { font-size: 2rem; }
 }
