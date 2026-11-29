@@ -72,6 +72,13 @@
       stats.push(`${set.id}: ${runs} Durchläufe, ${fields} Felder geprüft`);
     });
 
+    // Taschenrechner
+    if (AP1.calc) {
+      const cases = [['1+2×3', 7], ['(1+2)×3', 9], ['10÷4', 2.5], ['12,5×2', 25], ['√16+3²', 13], ['200×15%', 30], ['−3+5', 2], ['2×(3+4', 14], ['0,1+0,2', 0.3], ['√(3²+4²)', 5], ['7÷0', null], ['3++', null], ['1,2,3', null], ['', null]];
+      cases.forEach(([e, want]) => { const got = AP1.calc.evaluate(e); if (got !== want) errors.push(`Taschenrechner: „${e}“ ergibt ${got} statt ${want}`); });
+      stats.push(`Taschenrechner: ${cases.length} Rechnungen geprüft`);
+    }
+
     // Themen-Zuordnung
     if (AP1.topics) {
       AP1.topics.check().forEach((e) => errors.push(e));

@@ -345,6 +345,8 @@
   // ------------------------------------------------------------ Routing
   function route() {
     clearInterval(timerHandle);
+    AP1.calc.close();
+    document.body.classList.remove('has-calcfab');
     if (trackEnd()) save();
     const h = location.hash || '#/';
     if (h === '#/info') { renderInfo(); window.scrollTo(0, 0); return; }
@@ -389,6 +391,13 @@
   const THEME_LABELS = { auto: ['Automatisch', 'wie im System eingestellt'], light: ['Hell', ''], dark: ['Dunkel', ''] };
   const SIZE_LABELS = { s: 'Klein', m: 'Normal', l: 'Groß', xl: 'Sehr groß' };
 
+  // Taschenrechner: nur auf Touch-Geräten, nur wenn eingeschaltet, nur bei Aufgaben mit Zahlenfeldern
+  const calcOn = () => AP1.calc.isTouch() && !!(data.settings && data.settings.calc);
+  const hasNumbers = (t) => t.parts.some((p) => !p.contextOnly && p.fields.some((fd) => fd.type === 'number'));
+  app.addEventListener('focusin', (e) => {
+    if (e.target.matches && e.target.matches('input[inputmode="decimal"][data-k]')) AP1.calc.setTarget(e.target);
+  });
+
   function displayDialog() {
     const cur = AP1.display.read();
     const radios = (name, list, label) => list.map((v) => `<label class="seg${cur[name] === v ? ' on' : ''}${name === 'size' ? ' fs-' + v : ''}">
@@ -397,12 +406,24 @@
       title: 'Anzeige',
       body: `<fieldset class="dlg-field"><legend>Farbschema</legend><div class="segs">${radios('theme', AP1.display.THEMES, (v) => THEME_LABELS[v][0] + (THEME_LABELS[v][1] ? `<small>${THEME_LABELS[v][1]}</small>` : ''))}</div></fieldset>
         <fieldset class="dlg-field"><legend>Schriftgröße</legend><div class="segs">${radios('size', AP1.display.SIZES, (v) => `<span class="fs-demo">Aa</span>${SIZE_LABELS[v]}`)}</div></fieldset>
-        <p class="small muted">Die Einstellung gilt nur in diesem Browser. Zusätzlich können Sie mit Strg + Mausrad bzw. Strg + Plus/Minus zoomen.</p>`,
+        ${AP1.calc.isTouch() ? `<fieldset class="dlg-field"><legend>🧮 Taschenrechner bei Rechenaufgaben</legend><div class="segs">
+          <label class="seg${calcOn() ? '' : ' on'}"><input type="radio" name="disp-calc" value="off"${calcOn() ? '' : ' checked'}>Aus</label>
+          <label class="seg${calcOn() ? ' on' : ''}"><input type="radio" name="disp-calc" value="on"${calcOn() ? ' checked' : ''}>An<small>Knopf unten rechts</small></label></div></fieldset>` : ''}
+        <p class="small muted">Die Einstellung gilt nur in diesem Browser. Zusätzlich können Sie ${AP1.calc.isTouch() ? 'mit zwei Fingern' : 'mit Strg + Mausrad bzw. Strg + Plus/Minus'} zoomen.</p>`,
       buttons: [{ label: 'Fertig', primary: true, run: () => {} }],
     });
     dlg.wrap.addEventListener('change', (e) => {
       const r = e.target.closest('input[type=radio]');
       if (!r) return;
+      if (r.name === 'disp-calc') {
+        data.settings = Object.assign({}, data.settings, { calc: r.value === 'on' });
+        if (!data.settings.calc) delete data.settings.calc;
+        save();
+        dlg.wrap.querySelectorAll('input[name="disp-calc"]').forEach((x) => x.closest('.seg').classList.toggle('on', x.checked));
+        const att = currentAttempt();
+        if (att && !att.finishedAt && /^#\/a\//.test(location.hash)) renderAttempt(att);
+        return;
+      }
       const key = r.name === 'disp-theme' ? 'theme' : 'size';
       const pref = Object.assign(AP1.display.read(), { [key]: r.value });
       data.settings = Object.assign({}, data.settings, { display: pref });
@@ -1142,6 +1163,10 @@
       <p class="muted small center">Dezimalzahlen mit Komma oder Punkt eingeben, z. B. 44,53. Tausenderpunkte sind erlaubt, wenn ein Komma folgt (1.234,50). Antworten werden automatisch gespeichert.</p>`;
 
     if (dl && !att.finishedAt) trackSet(att, t.id); else trackEnd();
+    const fab = calcOn() && !att.finishedAt && hasNumbers(t);
+    document.body.classList.toggle('has-calcfab', fab);
+    if (fab) app.insertAdjacentHTML('beforeend', '<button type="button" class="calcfab" data-act="calc" aria-label="Taschenrechner öffnen oder schließen" title="Taschenrechner">🧮</button>');
+    else AP1.calc.close();
     if (dl) {
       const el = document.getElementById('timer');
       let n = 0;
@@ -1402,6 +1427,7 @@
       p.userChoice.finally(() => renderHome());
       return;
     }
+    if (act === 'calc') { AP1.calc.toggle(); return; }
     if (act === 'quiz-topic') {
       const cats = el.dataset.cats.split(',');
       data.quizSettings = Object.assign({ focus: 'all', mode: 'mc', n: 20 }, data.quizSettings, { cats });

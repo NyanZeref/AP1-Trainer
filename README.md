@@ -10,6 +10,7 @@ Der Fortschritt bleibt im `localStorage` des jeweiligen Browsers. Es werden kein
 - **Rechenaufgaben** erzeugen bei jedem Durchgang neue Zahlen, Netze und Adressen. Ein Startwert (seed) pro Durchgang sorgt dafür, dass die Aufgaben nach dem Neuladen gleich bleiben.
 - **Freitext** wird nach der Abgabe mit der Musterlösung verglichen und selbst bewertet.
 - **Fortschritt exportieren oder importieren** als JSON-Datei, z. B. für einen Gerätewechsel.
+- **Taschenrechner** (`js/core/calc.js`): nur auf Touch-Geräten (`pointer: coarse`), im „Aa“-Fenster einschaltbar, Knopf nur bei Aufgaben mit Zahlenfeldern. Eigener Parser ohne `eval`; der Selbsttest prüft einige Rechnungen.
 - **Nachteilsausgleich** (Mein Fortschritt): Zeitverlängerung in `settings.extraTime`; jede Klausur speichert ihren Wert beim Start in `att.extraTime`.
 - **Zeiteinteilung** (Klausur mit Zeitlimit): Bearbeitungszeit je Aufgabe wird in `att.time` erfasst (nur bei sichtbarer Seite) und in der Auswertung mit dem Richtwert nach Punkten verglichen.
 - **Prüfungsmix** (`js/sets/ap1-mix.js`): Aufgabe 1–4 aus vier verschiedenen Prüfungen, bevorzugt mit genau 100 Punkten; jede Aufgabe bringt ihre Ausgangssituation mit. Neue Prüfungen werden automatisch einbezogen.
