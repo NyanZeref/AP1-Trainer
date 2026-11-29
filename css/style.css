@@ -262,6 +262,31 @@ pre.sql { background: var(--surface-2); padding: .6rem .9rem; border-radius: 8px
 table.grade-table { max-width: 520px; }
 table.grade-table tr.mine td { background: var(--accent); color: var(--accent-text); }
 
+/* Notenverlauf */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin-bottom: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.stat span { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.stat strong { font-size: 1.6rem; line-height: 1.2; }
+.stat small { color: var(--muted); font-size: .8rem; }
+.gchart-wrap { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 6px 2px; }
+.gchart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.gchart .g-grid { stroke: var(--border); stroke-width: 1; }
+.gchart .g-base { stroke: var(--muted); stroke-width: 1; }
+.gchart .g-ref { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; }
+.gchart .g-ref.pass { opacity: 1; }
+.gchart .g-axis { fill: var(--muted); font: 12px system-ui, sans-serif; }
+.gchart .g-val { fill: var(--text); font: 600 13px system-ui, sans-serif; }
+.gchart .g-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gchart .g-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.gchart .g-dot.pending { fill: var(--surface); stroke: var(--accent); }
+.gchart .g-dot.active { r: 7; }
+.gchart .g-cross { stroke: var(--muted); stroke-width: 1; }
+.gchart .g-hit { fill: transparent; cursor: crosshair; }
+.gtip { position: absolute; z-index: 2; pointer-events: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: .85rem; display: flex; flex-direction: column; gap: 2px; min-width: 190px; }
+.gtip[hidden] { display: none; }
+.gtip span { color: var(--muted); }
+.gtip a { margin-top: 4px; font-weight: 600; }
+
 /* Begriffs-Quiz */
 .qbar { display: flex; height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: .5rem 0; }
 .qbar .k { background: var(--ok); }
