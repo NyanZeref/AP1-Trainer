@@ -32,7 +32,8 @@
   };
 
   /** Erzeugt aus Satz + Startwert eine konkrete Klausur. Gleicher Startwert = gleiche Aufgaben. */
-  AP1.generate = function (set, seed) {
+  AP1.generate = function (set, seed, att) {
+    if (set.generate) return set.generate(seed, att); // z. B. Prüfungsmix
     const ctx = set.context ? set.context(createRng(seed + ':context')) : {};
     const tasks = set.tasks.map((t) => {
       const rng = createRng(seed + ':' + t.id);

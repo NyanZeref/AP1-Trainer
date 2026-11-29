@@ -18,7 +18,7 @@
     if (!instances.has(att.id)) {
       const set = AP1.getSet(att.setId);
       if (!set) return null;
-      const inst = AP1.generate(set, att.seed);
+      const inst = AP1.generate(set, att.seed, att);
       instances.set(att.id, att.only ? filterInstance(inst, att.only) : inst);
     }
     return instances.get(att.id);
@@ -128,6 +128,14 @@
     return { wrap, close };
   }
 
+  /** Deutlicher Hinweis, dass es sich um einen Prüfungsmix handelt. */
+  function mixNote(inst) {
+    if (!inst.mix) return '';
+    const from = (t) => ((AP1.getSet(t.src) || {}).title || '').replace(/^AP1 – /, '');
+    const items = inst.tasks.map((t) => `<li>${esc(t.title.split(' – ')[0])}: aus <strong>${esc(from(t))}</strong></li>`).join('');
+    return `<div class="mixnote"><strong>🔀 Prüfungsmix</strong> – diese Prüfung ist aus Aufgaben verschiedener Prüfungsvarianten zusammengestellt. Jede Aufgabe hat deshalb ihre eigene Ausgangssituation (steht direkt über der Aufgabe).<ul>${items}</ul></div>`;
+  }
+
   // ------------------------------------------------------------ Gruppen-Links (gleiche Variante für alle)
   const variantCode = (seed) => (seed >>> 0).toString(36).toUpperCase();
   function groupUrl(setId, seed, mode) {
@@ -220,6 +228,7 @@
         <p class="muted small">👥 Gemeinsame Prüfung</p>
         <h1>${esc(set.title)}</h1>
         <p class="groupcode">Variante <strong>${code}</strong></p>
+        ${set.mix ? '<p class="mixsrc">🔀 Dies ist ein <strong>Prüfungsmix</strong>: Die vier Aufgaben stammen aus vier verschiedenen Prüfungsvarianten. Alle in der Gruppe bekommen dieselbe Zusammenstellung.</p>' : ''}
         <p>Sie haben einen Link zu einer gemeinsamen Variante erhalten: Alle in Ihrer Gruppe bekommen dieselbe Ausgangssituation und dieselben Zahlen. Ihre Antworten und Ihr Ergebnis bleiben trotzdem nur in Ihrem Browser.</p>
         ${mode ? `<p class="small">Vorgegebener Modus: <strong>${mode === 'exam' ? (set.kind === 'exam' ? 'Klausur' : 'Test') : 'Üben'}</strong></p>` : ''}
         ${mine.length ? `<h2>Ihre Durchgänge mit dieser Variante</h2><ul class="grouplist">${list}</ul>` : ''}
@@ -379,8 +388,8 @@
       best ? `Bestes Ergebnis: <strong>${pts(best.percent)} %</strong>${exam ? ` · Note ${best.grade.note}` : ''}` : '<span class="muted">noch nicht bearbeitet</span>',
       running ? `<a href="#/a/${running.id}" class="badge warn">angefangen – fortsetzen</a>` : '',
     ].filter(Boolean).join(' ');
-    return `<article class="setrow">
-      <div class="setrow-main"><h3>${esc(set.title)}</h3><p class="muted small">${esc(set.subtitle || '')}</p><p class="small">${info}</p></div>
+    return `<article class="setrow${set.mix ? ' setrow-mix' : ''}">
+      <div class="setrow-main"><h3>${set.mix ? '🔀 Prüfungsmix' : esc(set.title)}</h3><p class="muted small">${esc(set.subtitle || '')}</p><p class="small">${info}</p></div>
       <div class="setrow-actions">
         <button class="btn primary" data-act="start" data-set="${esc(set.id)}" data-mode="exam">${exam ? 'Klausur' : 'Test'}<small>${set.durationMin ? set.durationMin + ' Min.' : 'ohne Zeitlimit'}</small></button>
         <button class="btn" data-act="start" data-set="${esc(set.id)}" data-mode="practice">Üben<small>mit Feedback</small></button>
@@ -600,7 +609,7 @@
   function planItems(days) {
     const today = startOfDay(Date.now());
     const atts = Object.values(data.attempts).filter((a) => a.finishedAt && !isReview(a));
-    const exams = AP1.sets.filter((s) => s.kind === 'exam');
+    const exams = AP1.sets.filter((s) => s.kind === 'exam' && !s.mix);
     const trainings = AP1.sets.filter((s) => s.kind !== 'exam');
     const kindOf = (a) => (AP1.getSet(a.setId) || {}).kind;
     const examToday = atts.find((a) => a.mode === 'exam' && kindOf(a) === 'exam' && a.finishedAt >= today);
@@ -680,8 +689,8 @@
       return `<section class="plan plan-today"><div class="plan-head"><div><strong>🍀 Heute ist Prüfungstag – viel Erfolg!</strong><p class="muted small">Nicht mehr lernen, sondern ausgeruht in die Prüfung gehen. Taschenrechner, Ausweis und Stifte nicht vergessen.</p></div><div class="plan-actions">${actions}</div></div></section>`;
     }
     const phase = days <= 14 ? 'Endspurt' : days <= 42 ? 'Prüfungstraining' : 'Grundlagen';
-    const examsDone = AP1.sets.filter((s) => s.kind === 'exam' && bestPercent(s.id, 'exam') !== null).length;
-    const examCount = AP1.sets.filter((s) => s.kind === 'exam').length;
+    const examsDone = AP1.sets.filter((s) => s.kind === 'exam' && !s.mix && bestPercent(s.id, 'exam') !== null).length;
+    const examCount = AP1.sets.filter((s) => s.kind === 'exam' && !s.mix).length;
     const items = planItems(days);
     const done = items.filter((i) => i.done).length;
     return `<section class="plan">
@@ -827,12 +836,13 @@
         <p class="groupentry"><button class="linkbtn" data-act="group-new">👥 Gemeinsame Prüfung für eine Gruppe erstellen</button> <span class="muted small">– alle bekommen per Link dieselbe Variante</span></p>
         <div class="setlist">
           <article class="setrow setrow-random">
-            <div class="setrow-main"><h3>🎲 Zufällige Prüfung</h3><p class="muted small">Eine der ${AP1.sets.filter((s) => s.kind === 'exam').length} Prüfungen wird zufällig ausgewählt – bevorzugt eine, die Sie noch nicht abgeschlossen haben.</p></div>
+            <div class="setrow-main"><h3>🎲 Zufällige Prüfung</h3><p class="muted small">Eine der ${AP1.sets.filter((s) => s.kind === 'exam' && !s.mix).length} Prüfungen wird zufällig ausgewählt – bevorzugt eine, die Sie noch nicht abgeschlossen haben.</p></div>
             <div class="setrow-actions">
               <button class="btn primary" data-act="start-random" data-mode="exam">Klausur<small>90 Min.</small></button>
               <button class="btn" data-act="start-random" data-mode="practice">Üben<small>mit Feedback</small></button>
             </div></article>
-          ${AP1.sets.filter((s) => s.kind === 'exam').map((set) => setRow(set)).join('')}</div>`;
+          ${AP1.sets.filter((s) => s.mix).map((set) => setRow(set)).join('')}
+          ${AP1.sets.filter((s) => s.kind === 'exam' && !s.mix).map((set) => setRow(set)).join('')}</div>`;
       return;
     }
     if (tab === '#/training') {
@@ -859,7 +869,7 @@
         status = dl ? (Date.now() > dl ? 'Zeit abgelaufen' : 'läuft') : 'in Bearbeitung';
       }
       return `<tr>
-        <td>${set ? esc(set.title) : esc(att.setId)}${att.group ? `<br><span class="muted small">👥 Variante ${variantCode(att.seed)}</span>` : ''}</td>
+        <td>${set ? esc(set.title) : esc(att.setId)}${inst && inst.mix ? `<br><span class="muted small">🔀 Mix aus ${inst.mix.map(esc).join(', ')}</span>` : ''}${att.group ? `<br><span class="muted small">👥 Variante ${variantCode(att.seed)}</span>` : ''}</td>
         <td>${isReview(att) ? 'Fehler wiederholen' : att.mode === 'exam' ? 'Klausur' : 'Übung'}</td>
         <td>${fmtDateTime(att.startedAt)}</td>
         <td>${status}</td>
@@ -1051,13 +1061,14 @@
     app.innerHTML = `
       <div class="bar">
         <a href="${backLink(att)}" class="back">← Übersicht</a>
-        <div class="bar-title">${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${att.group ? ` <span class="badge" title="Gemeinsame Variante – alle in der Gruppe haben dieselben Aufgaben">👥 ${variantCode(att.seed)}</span>` : ''}</div>
+        <div class="bar-title">${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${inst.mix ? ' <span class="badge mixbadge" title="Aufgaben aus verschiedenen Prüfungen">🔀 Mix</span>' : ''}${att.group ? ` <span class="badge" title="Gemeinsame Variante – alle in der Gruppe haben dieselben Aufgaben">👥 ${variantCode(att.seed)}</span>` : ''}</div>
         ${displayBtn()}
         ${dl ? '<div class="timer" id="timer" aria-live="off"></div>' : ''}
         <button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>
       </div>
       <div id="confirm"></div>
       <nav class="tabs">${tabs}</nav>
+      ${mixNote(inst)}
       ${inst.intro ? `<details class="scenario" ${ti === 0 ? 'open' : ''}><summary>Ausgangssituation</summary>${inst.intro}</details>` : ''}
       <h2 class="task-title">${esc(t.title)} <span class="muted">(${t.points} Punkte)</span></h2>
       ${t.intro ? `<div class="task-intro">${t.intro}</div>` : ''}
@@ -1167,12 +1178,13 @@
     app.innerHTML = `
       <div class="bar">
         <a href="${backLink(att)}" class="back">← Übersicht</a>
-        <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${att.group ? ` <span class="badge">👥 ${variantCode(att.seed)}</span>` : ''}</div>
+        <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${inst.mix ? ' <span class="badge mixbadge" title="Aufgaben aus verschiedenen Prüfungen">🔀 Mix</span>' : ''}${att.group ? ` <span class="badge">👥 ${variantCode(att.seed)}</span>` : ''}</div>
         ${displayBtn()}
         ${isReview(att) ? '' : '<button class="btn" data-act="share">🔗 Variante teilen</button>'}
         <button class="btn" data-act="start" data-set="${esc(att.setId)}" data-mode="${att.mode}">Neuer Durchgang</button>
       </div>
       <section id="summary" class="summary">${summaryHtml(att, inst)}</section>
+      ${mixNote(inst)}
       ${inst.intro ? `<details class="scenario"><summary>Ausgangssituation</summary>${inst.intro}</details>` : ''}
       ${inst.tasks.map((t) => `
         <h2 class="task-title" id="task-${t.id}">${esc(t.title)} <span class="muted">(${t.points} Punkte)</span></h2>
@@ -1289,7 +1301,7 @@
     }
     if (act === 'retry-wrong' && att) {
       const { keys } = wrongParts(att, getInstance(att));
-      if (keys.length) newAttempt(att.setId, 'practice', { only: keys, from: att.id });
+      if (keys.length) newAttempt(att.setId, 'practice', { only: keys, from: att.id, mixOf: att.mixOf != null ? att.mixOf : (AP1.getSet(att.setId).mix ? att.seed : undefined) });
       return;
     }
     if (act === 'wipe') {
@@ -1331,7 +1343,7 @@
       return;
     }
     if (act === 'start-random') {
-      const exams = AP1.sets.filter((s) => s.kind === 'exam');
+      const exams = AP1.sets.filter((s) => s.kind === 'exam' && !s.mix);
       const done = new Set(Object.values(data.attempts).filter((a) => a.finishedAt && !isReview(a)).map((a) => a.setId));
       const open = exams.filter((s) => !done.has(s.id));
       const pool = open.length ? open : exams;

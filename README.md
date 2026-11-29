@@ -10,6 +10,7 @@ Der Fortschritt bleibt im `localStorage` des jeweiligen Browsers. Es werden kein
 - **Rechenaufgaben** erzeugen bei jedem Durchgang neue Zahlen, Netze und Adressen. Ein Startwert (seed) pro Durchgang sorgt dafür, dass die Aufgaben nach dem Neuladen gleich bleiben.
 - **Freitext** wird nach der Abgabe mit der Musterlösung verglichen und selbst bewertet.
 - **Fortschritt exportieren oder importieren** als JSON-Datei, z. B. für einen Gerätewechsel.
+- **Prüfungsmix** (`js/sets/ap1-mix.js`): Aufgabe 1–4 aus vier verschiedenen Prüfungen, bevorzugt mit genau 100 Punkten; jede Aufgabe bringt ihre Ausgangssituation mit. Neue Prüfungen werden automatisch einbezogen.
 - **Stärken & Schwächen nach Themen** (Mein Fortschritt): jede Teilaufgabe ist in `js/core/topics.js` einem Thema zugeordnet; je Thema zählen die letzten 25 Teilaufgaben. Schwache Themen werden im Lernplan und in der Trainingsliste hervorgehoben. **Neue Prüfung → dort eintragen**, sonst meldet der Selbsttest fehlende Zuordnungen.
 - **Anzeige** („Aa“ oben rechts): Farbschema Automatisch/Hell/Dunkel und vier Schriftgrößen. Wird in `js/core/display.js` schon im `<head>` angewendet, damit nichts aufblitzt.
 

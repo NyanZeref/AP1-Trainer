@@ -460,6 +460,16 @@ table.qlist td:last-child { white-space: nowrap; }
   .topic-act { grid-column: 1 / -1; order: 4; justify-content: flex-start; }
 }
 
+/* Prüfungsmix */
+.setrow-mix { border-style: dashed; border-color: var(--accent); }
+.mixnote { background: var(--surface); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 1rem; }
+.mixnote ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.mixsrc { color: var(--accent); font-weight: 600; margin: 0 0 .5rem; }
+.mixctx { background: var(--surface-2); border-radius: 8px; padding: .5rem .8rem; margin: 0 0 .8rem; }
+.mixctx > span { display: block; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.mixctx p { margin: .2rem 0; }
+.badge.mixbadge { background: var(--accent); color: var(--accent-text); }
+
 /* Anzeige-Schalter */
 .dispbtn { flex: none; margin-left: auto; font: inherit; font-weight: 800; font-size: .95rem; line-height: 1; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .45rem .6rem; cursor: pointer; }
 .dispbtn:hover { border-color: var(--accent); color: var(--accent); }

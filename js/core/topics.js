@@ -102,6 +102,7 @@
 
   /** Thema einer Teilaufgabe (oder null). */
   function of(setId, taskId, partId) {
+    if (taskId.includes('~')) [setId, taskId] = taskId.split('~'); // Prüfungsmix: Herkunft steckt in der Aufgaben-ID
     if (trainingTopic[setId]) return trainingTopic[setId];
     return (map[setId] && map[setId][taskId + '.' + partId]) || null;
   }
@@ -122,7 +123,7 @@
     });
     Object.keys(trainingTopic).forEach((s) => { if (!AP1.getSet(s)) errors.push(`Themen: Training ${s} gibt es nicht`); });
     AP1.sets.forEach((set) => {
-      if (set.kind === 'exam' && !map[set.id]) errors.push(`Themen: Prüfung ${set.id} hat keine Themenzuordnung`);
+      if (set.kind === 'exam' && !set.mix && !map[set.id]) errors.push(`Themen: Prüfung ${set.id} hat keine Themenzuordnung`);
       if (set.kind !== 'exam' && !trainingTopic[set.id]) errors.push(`Themen: Training ${set.id} ist keinem Thema zugeordnet`);
     });
     return errors;

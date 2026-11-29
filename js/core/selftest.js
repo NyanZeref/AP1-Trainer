@@ -21,7 +21,7 @@
         try { inst = AP1.generate(set, seed); } catch (e) { err(set, seed, 'generate', e.message); continue; }
         if (inst.intro && /undefined|NaN/.test(inst.intro)) err(set, seed, 'intro', 'enthält undefined/NaN');
         inst.tasks.forEach((t, ti) => {
-          const declared = set.tasks[ti].points;
+          const declared = set.tasks[ti] ? set.tasks[ti].points : null;
           if (declared != null && Math.abs(declared - t.points) > 1e-9) err(set, seed, t.id, `Punkte ${t.points} statt ${declared}`);
           const html = [t.intro].concat(t.parts.map((p) => [p.prompt, p.figure, p.explanation].join(''))).join('');
           if (/\bundefined\b|\bNaN\b|Infinity/.test(html)) err(set, seed, t.id, 'Text enthält undefined/NaN/Infinity');
