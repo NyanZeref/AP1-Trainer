@@ -3,11 +3,6 @@
 Prüfungsvorbereitung für Teil 1 der Abschlussprüfung (IT-Berufe). Reine Browser-App: kein Server-Code, keine Datenbank, keine Accounts.
 Der Fortschritt bleibt im `localStorage` des jeweiligen Browsers. Es werden keine Daten übertragen.
 
-## Starten
-
-- **Lokal:** `index.html` per Doppelklick im Browser öffnen.
-- **Auf einem Webserver:** Den ganzen Ordner hochladen. Jeder Hoster für statische Seiten reicht, z. B. GitHub Pages, Netlify, Cloudflare Pages oder ein beliebiger Firmen-Webserver. Ein Build-Schritt ist nicht nötig.
-
 ## Funktionen
 
 - **Klausurmodus:** mit Zeitlimit, automatischer Abgabe bei Zeitablauf, Auswertung mit Note nach IHK-Schlüssel.
@@ -33,12 +28,6 @@ js/core/selftest.js        Selbsttest (index.html?selftest)
 js/sets/*.js               Aufgabensätze, eine Datei pro Prüfung bzw. Training
 js/app.js                  Oberfläche
 ```
-
-## Neue Prüfung hinzufügen
-
-1. Eine neue Datei `js/sets/ap1-JJJJ-saison.js` anlegen. Als Vorlage dient `ap1-2024-fruehjahr.js`.
-2. In `index.html` unter „Aufgabensätze“ ein `<script>`-Tag dafür eintragen.
-3. Den Selbsttest aufrufen: `index.html?selftest` (optional `&runs=1000`). Er muss „alles in Ordnung“ melden.
 
 Gerüst:
 
