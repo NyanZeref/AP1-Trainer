@@ -275,6 +275,24 @@ table.grade-table tr.mine td { background: var(--accent); color: var(--accent-te
 .info-checks li::before { content: '✓'; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 800; }
 .info-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .7rem .9rem; margin: .8rem 0; }
 
+/* Gruppen-Links */
+.groupentry { margin: -.4rem 0 1rem; }
+.groupentry .linkbtn { font-weight: 600; }
+.linkbox { display: flex; gap: 8px; margin: .5rem 0; }
+.linkbox input { flex: 1; min-width: 0; font: .85rem ui-monospace, Consolas, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .45rem .6rem; }
+.dlg-field { display: flex; flex-direction: column; gap: 6px; margin: .8rem 0; border: 0; padding: 0; font-weight: 600; }
+.dlg-field legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+.dlg-field label { font-weight: 400; display: flex; gap: 8px; align-items: center; }
+.dlg-field select { max-width: none; font-weight: 400; }
+.groupcard { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 18px 22px; max-width: 760px; }
+.groupcard h1 { margin: .2rem 0; font-size: 1.5rem; }
+.groupcard h2 { font-size: 1rem; margin: 1.2rem 0 .4rem; }
+.groupcode { font-size: 1.1rem; margin: .2rem 0 .8rem; }
+.groupcode strong { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06em; color: var(--accent); }
+.grouplist { padding-left: 1.2rem; }
+.grouplist li { margin: .35rem 0; }
+.grouplist .btn { margin-left: .4rem; }
+
 /* Fehler wiederholen */
 .retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; background: var(--surface-2); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: .7rem 1rem; margin: .8rem 0; }
 .retry p { margin: .2rem 0 0; }
