@@ -1,0 +1,91 @@
+# AP1-Trainer
+
+Prüfungsvorbereitung für Teil 1 der Abschlussprüfung (IT-Berufe). Reine Browser-App: kein Server-Code, keine Datenbank, keine Accounts.
+Der Fortschritt bleibt im `localStorage` des jeweiligen Browsers. Es werden keine Daten übertragen.
+
+## Starten
+
+- **Lokal:** `index.html` per Doppelklick im Browser öffnen.
+- **Auf einem Webserver:** Den ganzen Ordner hochladen. Jeder Hoster für statische Seiten reicht, z. B. GitHub Pages, Netlify, Cloudflare Pages oder ein beliebiger Firmen-Webserver. Ein Build-Schritt ist nicht nötig.
+
+## Funktionen
+
+- **Klausurmodus:** mit Zeitlimit, automatischer Abgabe bei Zeitablauf, Auswertung mit Note nach IHK-Schlüssel.
+- **Übungsmodus:** Feedback und Lösungsweg nach jeder Teilaufgabe.
+- **Rechenaufgaben** erzeugen bei jedem Durchgang neue Zahlen, Netze und Adressen. Ein Startwert (seed) pro Durchgang sorgt dafür, dass die Aufgaben nach dem Neuladen gleich bleiben.
+- **Freitext** wird nach der Abgabe mit der Musterlösung verglichen und selbst bewertet.
+- **Fortschritt exportieren oder importieren** als JSON-Datei, z. B. für einen Gerätewechsel.
+
+## Aufbau
+
+```
+index.html                 Einstieg, lädt alle Skripte
+css/style.css              Design (hell/dunkel, mobil)
+js/core/util.js            Zufall mit Startwert, Formatierung
+js/core/net.js             IPv4/Subnetting, MAC, IPv6 (EUI-64)
+js/core/scoring.js         Bewertung, Zahlen-Parser, Notenschlüssel
+js/core/storage.js         localStorage, Export/Import
+js/core/fields.js          Kurzschreibweisen für Antwortfelder (AP1.f.*)
+js/core/registry.js        Registrierung und Erzeugung der Aufgabensätze
+js/core/figures.js         SVG-Grafiken (Anschlüsse, RJ45, UML-Anwendungsfall mit/ohne Vererbung, Netzwerkskizze),
+                           Struktogramm, Gantt, Tabellen, Konsole, Lesetext
+js/core/selftest.js        Selbsttest (index.html?selftest)
+js/sets/*.js               Aufgabensätze, eine Datei pro Prüfung bzw. Training
+js/app.js                  Oberfläche
+```
+
+## Neue Prüfung hinzufügen
+
+1. Eine neue Datei `js/sets/ap1-JJJJ-saison.js` anlegen. Als Vorlage dient `ap1-2024-fruehjahr.js`.
+2. In `index.html` unter „Aufgabensätze“ ein `<script>`-Tag dafür eintragen.
+3. Den Selbsttest aufrufen: `index.html?selftest` (optional `&runs=1000`). Er muss „alles in Ordnung“ melden.
+
+Gerüst:
+
+```js
+AP1.registerSet({
+  id: 'ap1-2025-herbst', kind: 'exam', order: 20,
+  title: 'AP1 – Variante Herbst 2025', subtitle: '…', durationMin: 90,
+  context(rng) { return { firma: rng.pick([...]) }; },      // gemeinsame Werte
+  intro(ctx) { return '<p>Ausgangssituation …</p>'; },
+  tasks: [{
+    id: 't1', title: '1. Aufgabe – …', points: 25,
+    build(rng, ctx) {
+      const n = rng.int(4, 8);                                 // Zufallswerte
+      return { intro: '<p>…</p>', parts: [{
+        id: 'a', label: 'a)', prompt: '<p>Frage …</p>', figure: '',  // figure optional
+        fields: [ AP1.f.num('x', 'Ergebnis', n * 3, 2, { unit: 'EUR', tol: 0.01 }) ],
+        explanation: '<p>Rechenweg …</p>',
+      }] };
+    },
+  }],
+});
+```
+
+Feldtypen (`AP1.f.*`):
+
+| Funktion | Zweck | Bewertung |
+|---|---|---|
+| `num(id, label, antwort, punkte, {unit, tol})` | Zahl | automatisch, Toleranz `tol` |
+| `text(id, label, punkte, {accept:[…]} oder {check: s => bool, display})` | exakter Text, z. B. IP-Adresse oder Befehl | automatisch |
+| `select(id, label, optionen, index, punkte)` | Auswahl/Zuordnung | automatisch |
+| `multi(id, label, optionen, [indizes], punkte)` | Mehrfachauswahl | Teilpunkte (falsche Häkchen ziehen ab) |
+| `free(id, label, punkte, musterloesungHtml)` | Freitext | Selbstbewertung |
+
+Die Summe der Feldpunkte einer Aufgabe muss `points` ergeben. Der Selbsttest prüft das.
+
+## Begriffs-Quiz
+
+- Begriffe stehen in `js/quiz/terms.js`, eine Zeile pro Begriff:
+  `['DHCP', 'Dynamic Host Configuration Protocol', 'Erklärung …', 'net', 1]`
+  (Kategorie: `net`, `hw`, `sw`, `sec`, `db`, `law`, `biz`; letzte Zahl `1` = kam in AP1-Prüfungen vor;
+  optional ein Array mit alternativen Schreibweisen für die Eingabe, z. B. `['2fa']`).
+- Abfragearten: Langform wählen, Abkürzung wählen, Abkürzung eintippen, Karteikarten.
+- Lernfortschritt nach dem Karteikasten-Prinzip: richtig → eine Box höher (bis 5), falsch → Box 1.
+  Ab Box 4 gilt ein Begriff als „sicher“. Neue und schwache Begriffe kommen häufiger dran.
+- Der Quiz-Fortschritt wird mit exportiert und importiert.
+- Der Selbsttest prüft auch die Begriffsliste (doppelte Abkürzungen, fehlende Angaben).
+
+## Urheberrecht
+
+Die Originalprüfungen sind geschützt. Übernommen werden nur Themen und Aufgabentypen. Szenarien, Firmennamen, Formulierungen, Grafiken und Zahlenwerte sind eigenständig.

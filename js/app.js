@@ -1,0 +1,553 @@
+/* Oberfläche: Übersicht, Bearbeitung (Klausur-/Übungsmodus), Auswertung. */
+(function () {
+  'use strict';
+  const { esc, fmt, fmtDateTime, randomSeed } = AP1.util;
+  const S = AP1.scoring;
+  const pts = (n) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+
+  const app = document.getElementById('app');
+  let data = AP1.storage.load();
+  const instances = new Map();
+  let timerHandle = null;
+  let flash = '';
+
+  // ------------------------------------------------------------ Daten
+  function save() { AP1.storage.save(data); }
+
+  function getInstance(att) {
+    if (!instances.has(att.id)) {
+      const set = AP1.getSet(att.setId);
+      if (!set) return null;
+      instances.set(att.id, AP1.generate(set, att.seed));
+    }
+    return instances.get(att.id);
+  }
+
+  function newAttempt(setId, mode) {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    data.attempts[id] = {
+      id, setId, mode, seed: randomSeed(), startedAt: Date.now(), finishedAt: null,
+      answers: {}, self: {}, checked: {}, ui: { task: 0 },
+    };
+    save();
+    location.hash = '#/a/' + id;
+  }
+
+  const key = (t, p, fd) => t.id + '.' + p.id + '.' + fd.id;
+  const pkey = (t, p) => t.id + '.' + p.id;
+
+  function fieldResult(att, t, p, fd) {
+    const k = key(t, p, fd);
+    return S.scoreField(fd, att.answers[k], att.self[k]);
+  }
+
+  function partResult(att, t, p) {
+    let score = 0, max = 0, pending = 0;
+    p.fields.forEach((fd) => {
+      const r = fieldResult(att, t, p, fd);
+      score += r.score; max += r.max;
+      if (r.state === 'pending') pending++;
+    });
+    return { score, max, pending };
+  }
+
+  function attemptResult(att, inst) {
+    let score = 0, pending = 0;
+    const tasks = inst.tasks.map((t) => {
+      let ts = 0, tp = 0;
+      t.parts.forEach((p) => { const r = partResult(att, t, p); ts += r.score; tp += r.pending; });
+      score += ts; pending += tp;
+      return { id: t.id, title: t.title, score: ts, max: t.points, pending: tp };
+    });
+    const percent = inst.maxPoints ? (score / inst.maxPoints) * 100 : 0;
+    return { score, max: inst.maxPoints, percent, pending, tasks, grade: S.grade(percent) };
+  }
+
+  function progress(att, t) {
+    let done = 0, total = 0;
+    t.parts.forEach((p) => p.fields.forEach((fd) => { total++; if (!S.isEmpty(fd, att.answers[key(t, p, fd)])) done++; }));
+    return { done, total };
+  }
+
+  function deadline(att, inst) {
+    if (att.mode !== 'exam' || !inst.durationMin) return null;
+    return att.startedAt + inst.durationMin * 60000;
+  }
+
+  function finish(att) {
+    if (!att.finishedAt) { att.finishedAt = Date.now(); save(); }
+    location.hash = '#/r/' + att.id;
+  }
+
+  // ------------------------------------------------------------ Routing
+  function route() {
+    clearInterval(timerHandle);
+    const h = location.hash || '#/';
+    if (h.startsWith('#/quiz')) {
+      AP1.quiz.render(app, h, { get: () => data, save });
+      window.scrollTo(0, 0);
+      return;
+    }
+    const m = h.match(/^#\/(a|r)\/([\w-]+)/);
+    if (m) {
+      const att = data.attempts[m[2]];
+      if (!att || !getInstance(att)) { location.hash = '#/verlauf'; return; }
+      if (m[1] === 'a' && !att.finishedAt) renderAttempt(att);
+      else renderResult(att);
+    } else {
+      renderHome();
+    }
+    window.scrollTo(0, 0);
+  }
+
+  // ------------------------------------------------------------ Übersicht
+  const TABS = [
+    ['#/', 'Prüfungssimulation'],
+    ['#/training', 'Themen-Training'],
+    ['#/quiz', 'Begriffs-Quiz'],
+    ['#/verlauf', 'Mein Fortschritt'],
+  ];
+
+  /** Kopfbereich mit Reitern – wird auch vom Quiz verwendet. */
+  AP1.nav = function (active) {
+    return `<header class="topnav">
+      <a class="brand" href="#/">AP1-Trainer</a>
+      <nav class="maintabs">${TABS.map(([href, label]) => `<a href="${href}" class="${href === active ? 'active' : ''}">${label}</a>`).join('')}</nav>
+    </header>`;
+  };
+
+  function currentTab() {
+    const h = location.hash || '#/';
+    return TABS.some(([t]) => t === h) ? h : '#/';
+  }
+
+  /** Bestes abgeschlossenes Ergebnis und laufender Durchgang je Aufgabensatz. */
+  function setStatus(set) {
+    let best = null, running = null;
+    Object.values(data.attempts).forEach((att) => {
+      if (att.setId !== set.id) return;
+      const inst = getInstance(att);
+      if (!inst) return;
+      if (att.finishedAt) {
+        const r = attemptResult(att, inst);
+        if (!best || r.percent > best.percent) best = r;
+      } else if (!running || att.startedAt > running.startedAt) running = att;
+    });
+    return { best, running };
+  }
+
+  function setRow(set) {
+    const { best, running } = setStatus(set);
+    const exam = set.kind === 'exam';
+    const info = [
+      best ? `Bestes Ergebnis: <strong>${pts(best.percent)} %</strong>${exam ? ` · Note ${best.grade.note}` : ''}` : '<span class="muted">noch nicht bearbeitet</span>',
+      running ? `<a href="#/a/${running.id}" class="badge warn">angefangen – fortsetzen</a>` : '',
+    ].filter(Boolean).join(' ');
+    return `<article class="setrow">
+      <div class="setrow-main"><h3>${esc(set.title)}</h3><p class="muted small">${esc(set.subtitle || '')}</p><p class="small">${info}</p></div>
+      <div class="setrow-actions">
+        <button class="btn primary" data-act="start" data-set="${esc(set.id)}" data-mode="exam">${exam ? 'Klausur' : 'Test'}<small>${set.durationMin ? set.durationMin + ' Min.' : 'ohne Zeitlimit'}</small></button>
+        <button class="btn" data-act="start" data-set="${esc(set.id)}" data-mode="practice">Üben<small>mit Feedback</small></button>
+      </div></article>`;
+  }
+
+  function renderHome() {
+    const tab = currentTab();
+    document.title = (TABS.find(([t]) => t === tab) || TABS[0])[1] + ' – AP1-Trainer';
+    const notices = `${flash ? `<div class="notice">${flash}</div>` : ''}
+      ${AP1.storage.isAvailable() ? '' : '<div class="notice warn">Ihr Browser erlaubt keine lokale Speicherung (z. B. im privaten Modus). Der Fortschritt geht beim Schließen verloren.</div>'}`;
+    flash = '';
+
+    if (tab === '#/') {
+      app.innerHTML = `${AP1.nav(tab)}${notices}
+        <p class="tabintro">Prüfungssimulationen nach Themen und Aufbau früherer AP1-Prüfungen. Jeder Durchgang erzeugt neue Zahlenwerte. <strong>Klausur</strong>: 90 Minuten, Auswertung mit Note am Ende. <strong>Üben</strong>: ohne Zeitlimit, Lösung nach jeder Teilaufgabe.</p>
+        <div class="setlist">
+          <article class="setrow setrow-random">
+            <div class="setrow-main"><h3>🎲 Zufällige Prüfung</h3><p class="muted small">Eine der ${AP1.sets.filter((s) => s.kind === 'exam').length} Prüfungen wird zufällig ausgewählt – bevorzugt eine, die Sie noch nicht abgeschlossen haben.</p></div>
+            <div class="setrow-actions">
+              <button class="btn primary" data-act="start-random" data-mode="exam">Klausur<small>90 Min.</small></button>
+              <button class="btn" data-act="start-random" data-mode="practice">Üben<small>mit Feedback</small></button>
+            </div></article>
+          ${AP1.sets.filter((s) => s.kind === 'exam').map(setRow).join('')}</div>`;
+      return;
+    }
+    if (tab === '#/training') {
+      app.innerHTML = `${AP1.nav(tab)}${notices}
+        <p class="tabintro">Gezieltes Training einzelner Themen. Jede Runde erzeugt neue Aufgaben.</p>
+        <div class="setlist">${AP1.sets.filter((s) => s.kind !== 'exam').map(setRow).join('')}</div>`;
+      return;
+    }
+
+    const atts = Object.values(data.attempts).sort((a, b) => b.startedAt - a.startedAt);
+    const rows = atts.map((att) => {
+      const set = AP1.getSet(att.setId);
+      const inst = set ? getInstance(att) : null;
+      let status = '', scoreCell = '–';
+      if (!inst) status = '<span class="muted">Aufgabensatz nicht mehr vorhanden</span>';
+      else if (att.finishedAt) {
+        const r = attemptResult(att, inst);
+        status = 'abgeschlossen';
+        scoreCell = `${pts(r.score)} / ${r.max} (${pts(r.percent)} %)${set.kind === 'exam' ? ` · <strong>Note ${r.grade.note}</strong>` : ''}${r.pending ? ' <span class="badge warn" title="Freitext noch nicht selbst bewertet">vorläufig</span>' : ''}`;
+      } else {
+        const dl = deadline(att, inst);
+        status = dl ? (Date.now() > dl ? 'Zeit abgelaufen' : 'läuft') : 'in Bearbeitung';
+      }
+      return `<tr>
+        <td>${set ? esc(set.title) : esc(att.setId)}</td>
+        <td>${att.mode === 'exam' ? 'Klausur' : 'Übung'}</td>
+        <td>${fmtDateTime(att.startedAt)}</td>
+        <td>${status}</td>
+        <td>${scoreCell}</td>
+        <td class="actions">${inst ? `<a class="btn small" href="#/${att.finishedAt ? 'r' : 'a'}/${att.id}">${att.finishedAt ? 'Ansehen' : 'Fortsetzen'}</a>` : ''}
+          <button class="btn small ghost" data-act="delete" data-id="${att.id}">Löschen</button></td>
+      </tr>`;
+    }).join('');
+
+    const known = AP1.quizTerms.filter((t) => data.quiz && data.quiz[t.id] && data.quiz[t.id].box >= 4).length;
+    app.innerHTML = `${AP1.nav(tab)}${notices}
+      <section>
+        <p class="tabintro">Begriffs-Quiz: <strong>${known} von ${AP1.quizTerms.length}</strong> Abkürzungen sicher gelernt.</p>
+        <h2>Meine Durchgänge</h2>
+        ${atts.length ? `<div class="table-wrap"><table class="data list"><thead><tr><th>Aufgabensatz</th><th>Modus</th><th>Gestartet</th><th>Status</th><th>Punkte</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Noch keine Durchgänge.</p>'}
+        <div class="row-actions">
+          <button class="btn small" data-act="export" ${atts.length || Object.keys(data.quiz || {}).length ? '' : 'disabled'}>Fortschritt exportieren</button>
+          <label class="btn small">Fortschritt importieren<input type="file" accept="application/json,.json" data-act="import" hidden></label>
+        </div>
+        <p class="muted small">Ihr Fortschritt wird nur in diesem Browser auf diesem Gerät gespeichert. Es werden keine Daten an einen Server übertragen. Wenn Sie die Browserdaten löschen, ist der Fortschritt weg. Mit „Exportieren“ sichern Sie ihn als Datei.</p>
+      </section>`;
+    flash = '';
+  }
+
+  // ------------------------------------------------------------ Felder
+  function renderField(att, t, p, fd, checked) {
+    const k = key(t, p, fd);
+    const v = att.answers[k];
+    const dis = checked ? 'disabled' : '';
+    const id = 'f-' + k.replace(/\./g, '-');
+    let input = '';
+    switch (fd.type) {
+      case 'number':
+      case 'text':
+        input = `<div class="inp"><input id="${id}" type="text" data-k="${k}" value="${esc(v)}" ${dis}
+          ${fd.type === 'number' ? 'inputmode="decimal"' : ''} autocomplete="off" spellcheck="false" placeholder="${esc(fd.placeholder || '')}">
+          ${fd.unit ? `<span class="unit">${esc(fd.unit)}</span>` : ''}</div>`;
+        break;
+      case 'select':
+        input = `<select id="${id}" data-k="${k}" ${dis}><option value="">– bitte wählen –</option>
+          ${fd.options.map((o, i) => `<option value="${i}" ${String(v) === String(i) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+        break;
+      case 'multi': {
+        const sel = new Set((v || []).map(String));
+        const right = new Set(fd.answer.map(String));
+        input = `<div class="checks">${fd.options.map((o, i) => {
+          let cls = '';
+          if (checked) cls = right.has(String(i)) ? (sel.has(String(i)) ? 'ok' : 'missed') : sel.has(String(i)) ? 'bad' : '';
+          return `<label class="${cls}"><input type="checkbox" data-k="${k}" value="${i}" ${sel.has(String(i)) ? 'checked' : ''} ${dis}> ${esc(o)}</label>`;
+        }).join('')}</div>`;
+        break;
+      }
+      case 'free':
+        input = `<textarea id="${id}" data-k="${k}" rows="${fd.rows || 4}" ${dis}>${esc(v)}</textarea>`;
+        break;
+    }
+
+    let fb = '';
+    if (checked) {
+      const r = S.scoreField(fd, v, att.self[k]);
+      if (fd.type === 'free') {
+        const opts = [];
+        for (let x = 0; x <= fd.points; x += 0.5) opts.push(x);
+        fb = `<div class="solution"><div class="sol-head">Musterlösung</div>${fd.solution}</div>
+          ${S.isEmpty(fd, v) ? '<div class="fb wrong">Keine Antwort, 0 Punkte</div>' : `
+          <label class="self">Ihre Selbstbewertung:
+            <select data-self="${k}"><option value="">– Punkte wählen –</option>
+            ${opts.map((x) => `<option value="${x}" ${att.self[k] != null && Number(att.self[k]) === x ? 'selected' : ''}>${fmt(x, x % 1 ? 1 : 0)} von ${fd.points}</option>`).join('')}
+            </select></label>`}`;
+      } else if (r.state === 'correct') {
+        fb = `<div class="fb ok">✓ Richtig (${pts(r.score)} P.)</div>`;
+      } else {
+        const label = r.state === 'empty' ? 'Keine Antwort' : r.state === 'partial' ? `Teilweise richtig (${pts(r.score)} P.)` : '✗ Falsch';
+        fb = `<div class="fb ${r.state === 'partial' ? 'partial' : 'wrong'}">${label}. Richtig: <strong>${esc(S.correctText(fd))}</strong></div>`;
+      }
+    }
+
+    const labelTag = fd.type === 'multi' ? 'div' : 'label';
+    const wide = fd.type === 'free' || fd.type === 'multi' || fd.wide ||
+      (fd.type === 'select' && Math.max(...fd.options.map((o) => o.length)) > 26) ||
+      (fd.type === 'text' && String(fd.display || '').length > 24);
+    return `<div class="fld fld-${fd.type}${wide ? ' wide' : ''}">
+      <${labelTag} class="fld-label" ${labelTag === 'label' ? `for="${id}"` : ''}>${esc(fd.label)} <span class="pts">${pts(fd.points)} P.</span></${labelTag}>
+      ${input}${fb}</div>`;
+  }
+
+  function renderPart(att, t, p, forceChecked) {
+    const checked = forceChecked || !!att.checked[pkey(t, p)];
+    const r = partResult(att, t, p);
+    const scoreBadge = checked
+      ? `<span class="badge ${r.score >= r.max ? 'ok' : r.score > 0 ? 'partial' : 'wrong'}">${pts(r.score)} / ${pts(r.max)} P.${r.pending ? ' · Selbstbewertung offen' : ''}</span>`
+      : '';
+    return `<section class="part" id="part-${t.id}-${p.id}" data-t="${t.id}" data-p="${p.id}">
+      <header><span class="plabel">${esc(p.label)}</span><span class="muted">${pts(p.points)} ${p.points === 1 ? 'Punkt' : 'Punkte'}</span>${scoreBadge}</header>
+      <div class="prompt">${p.prompt}</div>
+      ${p.figure ? `<div class="figure">${p.figure}</div>` : ''}
+      <div class="fields">${p.fields.map((fd) => renderField(att, t, p, fd, checked)).join('')}</div>
+      ${!checked && att.mode === 'practice' ? `<div class="part-actions"><button class="btn primary" data-act="check" data-t="${t.id}" data-p="${p.id}">Antwort prüfen</button></div>` : ''}
+      ${checked && p.explanation ? `<div class="explain"><div class="sol-head">Lösungsweg</div>${p.explanation}</div>` : ''}
+    </section>`;
+  }
+
+  function findPart(inst, tid, pid) {
+    const t = inst.tasks.find((x) => x.id === tid);
+    return { t, p: t && t.parts.find((x) => x.id === pid) };
+  }
+
+  function rerenderPart(att, tid, pid, forceChecked) {
+    const inst = getInstance(att);
+    const { t, p } = findPart(inst, tid, pid);
+    const el = document.getElementById(`part-${tid}-${pid}`);
+    if (el && t && p) el.outerHTML = renderPart(att, t, p, forceChecked);
+  }
+
+  // ------------------------------------------------------------ Bearbeitung
+  function backLink(att) {
+    const set = AP1.getSet(att.setId);
+    return set && set.kind !== 'exam' ? '#/training' : '#/';
+  }
+
+  function renderAttempt(att) {
+    const inst = getInstance(att);
+    const dl = deadline(att, inst);
+    if (dl && Date.now() >= dl) { att.timeUp = true; finish(att); return; }
+    document.title = inst.title + ' – AP1-Trainer';
+    const ti = Math.min(att.ui.task || 0, inst.tasks.length - 1);
+    const t = inst.tasks[ti];
+
+    const tabs = inst.tasks.map((x, i) => {
+      const pr = progress(att, x);
+      return `<button class="tab ${i === ti ? 'active' : ''}" data-act="tab" data-i="${i}">Aufgabe ${i + 1}<small>${pr.done}/${pr.total} · ${x.points} P.</small></button>`;
+    }).join('');
+
+    app.innerHTML = `
+      <div class="bar">
+        <a href="${backLink(att)}" class="back">← Übersicht</a>
+        <div class="bar-title">${esc(inst.title)} <span class="badge">${att.mode === 'exam' ? 'Klausurmodus' : 'Übungsmodus'}</span></div>
+        ${dl ? '<div class="timer" id="timer" aria-live="off"></div>' : ''}
+        <button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>
+      </div>
+      <div id="confirm"></div>
+      <nav class="tabs">${tabs}</nav>
+      ${inst.intro ? `<details class="scenario" ${ti === 0 ? 'open' : ''}><summary>Ausgangssituation</summary>${inst.intro}</details>` : ''}
+      <h2 class="task-title">${esc(t.title)} <span class="muted">(${t.points} Punkte)</span></h2>
+      ${t.intro ? `<div class="task-intro">${t.intro}</div>` : ''}
+      ${t.parts.map((p) => renderPart(att, t, p)).join('')}
+      <div class="pager">
+        ${ti > 0 ? `<button class="btn" data-act="tab" data-i="${ti - 1}">← Aufgabe ${ti}</button>` : '<span></span>'}
+        ${ti < inst.tasks.length - 1 ? `<button class="btn primary" data-act="tab" data-i="${ti + 1}">Aufgabe ${ti + 2} →</button>` : `<button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>`}
+      </div>
+      <p class="muted small center">Dezimalzahlen mit Komma oder Punkt eingeben, z. B. 44,53. Tausenderpunkte sind erlaubt, wenn ein Komma folgt (1.234,50). Antworten werden automatisch gespeichert.</p>`;
+
+    if (dl) {
+      const el = document.getElementById('timer');
+      const tick = () => {
+        const rem = dl - Date.now();
+        if (rem <= 0) { clearInterval(timerHandle); att.timeUp = true; finish(att); return; }
+        const m = Math.floor(rem / 60000), s = Math.floor((rem % 60000) / 1000);
+        el.textContent = `⏱ ${m}:${String(s).padStart(2, '0')}`;
+        el.classList.toggle('warn', rem < 5 * 60000);
+      };
+      tick();
+      timerHandle = setInterval(tick, 1000);
+    }
+  }
+
+  function showConfirm(att) {
+    const inst = getInstance(att);
+    let done = 0, total = 0;
+    inst.tasks.forEach((t) => { const p = progress(att, t); done += p.done; total += p.total; });
+    const box = document.getElementById('confirm');
+    box.innerHTML = `<div class="notice confirm">
+      <p><strong>${att.mode === 'exam' ? 'Klausur abgeben?' : 'Übung beenden?'}</strong> Sie haben ${done} von ${total} Antwortfeldern ausgefüllt. Danach können Sie die Antworten nicht mehr ändern.</p>
+      <div class="row-actions"><button class="btn primary" data-act="finish">${att.mode === 'exam' ? 'Ja, abgeben' : 'Ja, auswerten'}</button>
+      <button class="btn" data-act="cancel-finish">Weiter bearbeiten</button></div></div>`;
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // ------------------------------------------------------------ Auswertung
+  function summaryHtml(att, inst) {
+    const r = attemptResult(att, inst);
+    const set = AP1.getSet(att.setId);
+    return `<div class="score-head">
+        <div class="big">${pts(r.score)}<span> / ${r.max} Punkte</span></div>
+        <div class="pct">${pts(r.percent)} %</div>
+        ${set && set.kind === 'exam' ? `<div class="grade">Note ${r.grade.note} <span>(${r.grade.text})</span></div>` : ''}
+      </div>
+      ${r.pending ? `<div class="notice warn">Noch <strong>${r.pending}</strong> Freitext-Antwort(en) ohne Selbstbewertung. Das Ergebnis ist vorläufig. Vergleichen Sie Ihre Antworten unten mit der Musterlösung und vergeben Sie die Punkte selbst.</div>` : ''}
+      ${att.timeUp ? '<div class="notice">Die Bearbeitungszeit ist abgelaufen. Die Klausur wurde automatisch abgegeben.</div>' : ''}
+      <div class="table-wrap"><table class="data"><thead><tr><th>Aufgabe</th><th>Punkte</th></tr></thead><tbody>
+        ${r.tasks.map((x) => `<tr><td><a href="#task-${x.id}" data-act="jump" data-id="${x.id}">${esc(x.title)}</a></td><td>${pts(x.score)} / ${x.max}${x.pending ? ' <span class="badge warn">offen: ' + x.pending + '</span>' : ''}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${set && set.kind === 'exam' ? gradeTable(r) : ''}`;
+  }
+
+  /** IHK-Punkte-Noten-Schlüssel mit hervorgehobener eigener Note. */
+  function gradeTable(r) {
+    const rows = [
+      [1, 'sehr gut', '100 – 92'], [2, 'gut', 'unter 92 – 81'], [3, 'befriedigend', 'unter 81 – 67'],
+      [4, 'ausreichend', 'unter 67 – 50'], [5, 'mangelhaft', 'unter 50 – 30'], [6, 'ungenügend', 'unter 30 – 0'],
+    ];
+    const scale = r.max === 100 ? 'Punkte' : '% der Punkte';
+    return `<h3 class="grade-head">IHK-Notenschlüssel</h3>
+      <div class="table-wrap"><table class="data grade-table"><thead><tr><th>Note</th><th></th><th>${scale}</th></tr></thead><tbody>
+      ${rows.map(([n, t, range]) => `<tr class="${n === r.grade.note ? 'mine' : ''}"><td><strong>${n}</strong></td><td>${t}</td><td>${range}${n === r.grade.note ? ' ← Ihr Ergebnis' : ''}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${r.pending ? '<p class="muted small">Die Note ist vorläufig, bis alle Freitext-Antworten selbst bewertet sind.</p>' : ''}
+      <p class="muted small">Teil 1 der Abschlussprüfung zählt 20 % zur Gesamtnote. Bestehen oder Nichtbestehen entscheidet sich erst zusammen mit Teil 2.</p>`;
+  }
+
+  function renderResult(att) {
+    const inst = getInstance(att);
+    document.title = 'Auswertung – ' + inst.title;
+    app.innerHTML = `
+      <div class="bar">
+        <a href="${backLink(att)}" class="back">← Übersicht</a>
+        <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${att.mode === 'exam' ? 'Klausurmodus' : 'Übungsmodus'}</span></div>
+        <button class="btn" data-act="start" data-set="${esc(att.setId)}" data-mode="${att.mode}">Neuer Durchgang</button>
+      </div>
+      <section id="summary" class="summary">${summaryHtml(att, inst)}</section>
+      ${inst.intro ? `<details class="scenario"><summary>Ausgangssituation</summary>${inst.intro}</details>` : ''}
+      ${inst.tasks.map((t) => `
+        <h2 class="task-title" id="task-${t.id}">${esc(t.title)} <span class="muted">(${t.points} Punkte)</span></h2>
+        ${t.intro ? `<div class="task-intro">${t.intro}</div>` : ''}
+        ${t.parts.map((p) => renderPart(att, t, p, true)).join('')}`).join('')}`;
+  }
+
+  // ------------------------------------------------------------ Ereignisse
+  function currentAttempt() {
+    const m = (location.hash || '').match(/^#\/(a|r)\/([\w-]+)/);
+    return m ? data.attempts[m[2]] : null;
+  }
+
+  app.addEventListener('input', (e) => {
+    const el = e.target;
+    const att = currentAttempt();
+    if (!att || att.finishedAt || !el.dataset.k) return;
+    if (el.type === 'checkbox') {
+      const boxes = app.querySelectorAll(`input[type=checkbox][data-k="${el.dataset.k}"]`);
+      att.answers[el.dataset.k] = Array.from(boxes).filter((b) => b.checked).map((b) => b.value);
+    } else {
+      att.answers[el.dataset.k] = el.value;
+    }
+    save();
+    const ti = att.ui.task || 0;
+    const tab = app.querySelectorAll('.tab')[ti];
+    if (tab) {
+      const inst = getInstance(att);
+      const pr = progress(att, inst.tasks[ti]);
+      tab.querySelector('small').textContent = `${pr.done}/${pr.total} · ${inst.tasks[ti].points} P.`;
+    }
+  });
+
+  app.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.dataset.act === 'import' && el.files && el.files[0]) {
+      el.files[0].text().then((txt) => {
+        try {
+          const r = AP1.storage.importJson(data, txt);
+          instances.clear();
+          save();
+          flash = `${r.attempts} Durchgang/Durchgänge${r.terms ? ` und Quiz-Fortschritt für ${r.terms} Begriffe` : ''} importiert.`;
+        } catch (err) {
+          flash = 'Import fehlgeschlagen: ' + esc(err.message);
+        }
+        renderHome();
+      });
+      return;
+    }
+    const att = currentAttempt();
+    if (!att) return;
+    if (el.dataset.self) {
+      att.self[el.dataset.self] = el.value === '' ? null : Number(el.value);
+      save();
+      const [tid, pid] = el.dataset.self.split('.');
+      const scrollY = window.scrollY;
+      rerenderPart(att, tid, pid, !!att.finishedAt);
+      const sum = document.getElementById('summary');
+      if (sum) sum.innerHTML = summaryHtml(att, getInstance(att));
+      window.scrollTo(0, scrollY);
+      return;
+    }
+    if (el.tagName === 'SELECT' && el.dataset.k && !att.finishedAt) {
+      att.answers[el.dataset.k] = el.value;
+      save();
+    }
+  });
+
+  app.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.tagName === 'INPUT') return;
+    const act = el.dataset.act;
+    const att = currentAttempt();
+
+    if (act === 'start') { newAttempt(el.dataset.set, el.dataset.mode); return; }
+    if (act === 'start-random') {
+      const exams = AP1.sets.filter((s) => s.kind === 'exam');
+      const done = new Set(Object.values(data.attempts).filter((a) => a.finishedAt).map((a) => a.setId));
+      const open = exams.filter((s) => !done.has(s.id));
+      const pool = open.length ? open : exams;
+      newAttempt(pool[Math.floor(Math.random() * pool.length)].id, el.dataset.mode);
+      return;
+    }
+    if (act === 'tab' && att) {
+      att.ui.task = Number(el.dataset.i); save();
+      renderAttempt(att); window.scrollTo(0, 0); return;
+    }
+    if (act === 'check' && att) {
+      att.checked[el.dataset.t + '.' + el.dataset.p] = true; save();
+      rerenderPart(att, el.dataset.t, el.dataset.p);
+      return;
+    }
+    if (act === 'ask-finish' && att) { showConfirm(att); return; }
+    if (act === 'cancel-finish') { document.getElementById('confirm').innerHTML = ''; return; }
+    if (act === 'finish' && att) { clearInterval(timerHandle); finish(att); return; }
+    if (act === 'jump') {
+      e.preventDefault();
+      const target = document.getElementById('task-' + el.dataset.id);
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (act === 'delete') {
+      if (el.dataset.confirm) {
+        delete data.attempts[el.dataset.id];
+        instances.delete(el.dataset.id);
+        save(); renderHome();
+      } else {
+        el.dataset.confirm = '1';
+        el.textContent = 'Wirklich löschen?';
+        el.classList.add('danger');
+      }
+      return;
+    }
+    if (act === 'export') {
+      const blob = new Blob([AP1.storage.exportJson(data)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ap1-trainer-sicherung-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+  });
+
+  // Änderungen aus einem anderen Tab übernehmen
+  window.addEventListener('storage', (e) => {
+    if (e.key && e.key.startsWith('ap1-trainer')) { data = AP1.storage.load(); }
+  });
+
+  const params = new URLSearchParams(location.search);
+  if (params.has('selftest')) {
+    AP1.selftest(Number(params.get('runs')) || 300);
+    return;
+  }
+
+  window.addEventListener('hashchange', route);
+  route();
+})();
