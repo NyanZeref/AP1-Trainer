@@ -516,6 +516,21 @@ body.calc-open .wrap { padding-bottom: 440px; }
   body.calc-open .wrap { padding-bottom: 96px; padding-right: 392px; }
 }
 
+/* Abgleich Freitext mit Musterlösung */
+.kwmatch { border: 1px dashed var(--border); border-radius: 8px; padding: .55rem .75rem; margin: .5rem 0; background: var(--surface); }
+.kw-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-bottom: .35rem; }
+.kw-head span { color: var(--muted); font-size: .88rem; }
+.kw-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.kw-items li { display: flex; gap: 8px; align-items: flex-start; font-size: .92rem; }
+.kw-items li small { display: block; color: var(--ok); font-size: .8rem; }
+.kw-items li.miss { color: var(--muted); }
+.kw-mark { flex: none; width: 1.3rem; text-align: center; font-weight: 800; }
+.kw-items li.hit .kw-mark { color: var(--ok); }
+.kw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kw { font-size: .85rem; border-radius: 999px; padding: .1rem .6rem; border: 1px solid var(--border); color: var(--muted); background: var(--surface-2); }
+.kw.hit { color: var(--ok); background: var(--ok-bg); border-color: transparent; font-weight: 600; }
+.kwmatch p { margin: .45rem 0 0; }
+
 /* Prüfungsmix */
 .setrow-mix { border-style: dashed; border-color: var(--accent); }
 .mixnote { background: var(--surface); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 1rem; }

@@ -72,6 +72,18 @@
       stats.push(`${set.id}: ${runs} Durchläufe, ${fields} Felder geprüft`);
     });
 
+    // Abgleich Freitext ↔ Musterlösung: die Musterlösung selbst muss alle Punkte treffen
+    if (AP1.kw) {
+      let n = 0;
+      AP1.sets.filter((set) => !set.mix).forEach((set) => AP1.generate(set, 1).tasks.forEach((t) => t.parts.forEach((p) => p.fields.forEach((fd) => {
+        if (fd.type !== 'free') return;
+        n++;
+        const a = AP1.kw.analyze(fd.solution.replace(/<[^>]+>/g, ' '), fd.solution);
+        if (a.hits !== a.total) errors.push(`Abgleich: ${set.id} ${t.id}.${p.id}.${fd.id} findet die eigene Musterlösung nicht vollständig`);
+      }))));
+      stats.push(`Abgleich Freitext: ${n} Musterlösungen geprüft`);
+    }
+
     // Taschenrechner
     if (AP1.calc) {
       const cases = [['1+2×3', 7], ['(1+2)×3', 9], ['10÷4', 2.5], ['12,5×2', 25], ['√16+3²', 13], ['200×15%', 30], ['−3+5', 2], ['2×(3+4', 14], ['0,1+0,2', 0.3], ['√(3²+4²)', 5], ['7÷0', null], ['3++', null], ['1,2,3', null], ['', null]];

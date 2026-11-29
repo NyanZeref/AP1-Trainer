@@ -982,6 +982,25 @@
   }
 
   // ------------------------------------------------------------ Felder
+  /** Abgleich der eigenen Freitext-Antwort mit Schlüsselbegriffen der Musterlösung (Hilfe zur Selbstbewertung). */
+  function kwHtml(fd, p, answer) {
+    // „Siehe Musterlösung bei Vorteil 1“ → mit der Lösung des ersten Feldes vergleichen
+    const ref = /^\s*<p>\s*Siehe Musterlösung/i.test(fd.solution)
+      ? (p.fields.find((x) => x.type === 'free' && !/^\s*<p>\s*Siehe Musterlösung/i.test(x.solution)) || fd) : fd;
+    const a = AP1.kw.analyze(answer, ref.solution);
+    if (!a.total) return '';
+    const cut = (x) => (x.length > 110 ? x.slice(0, 107).replace(/\s+\S*$/, '') + ' …' : x);
+    const body = a.mode === 'list'
+      ? `<ul class="kw-items">${a.items.map((x) => `<li class="${x.hit ? 'hit' : 'miss'}"><span class="kw-mark" aria-hidden="true">${x.hit ? '✓' : '○'}</span><span>${esc(cut(x.text))}${x.hit ? `<small>gefunden: ${x.found.map(esc).join(', ')}</small>` : ''}</span></li>`).join('')}</ul>`
+      : `<div class="kw-chips">${a.terms.map((x) => `<span class="kw ${x.hit ? 'hit' : 'miss'}">${x.hit ? '✓ ' : ''}${esc(x.text)}</span>`).join('')}</div>`;
+    const what = a.mode === 'list' ? (a.total === 1 ? 'Stichpunkt' : 'Stichpunkten') : (a.total === 1 ? 'Schlüsselbegriff' : 'Schlüsselbegriffen');
+    return `<div class="kwmatch">
+      <div class="kw-head"><strong>🔍 Abgleich mit der Musterlösung</strong><span>${a.hits} von ${a.total} ${what} in Ihrer Antwort gefunden</span></div>
+      ${body}
+      <p class="small muted">Nur eine Orientierung: Erkannt werden gleiche Begriffe, keine Umschreibungen oder Synonyme. Entscheidend ist, ob Ihre Antwort inhaltlich stimmt – die Punkte vergeben Sie selbst.</p>
+    </div>`;
+  }
+
   function renderField(att, t, p, fd, checked) {
     const k = key(t, p, fd);
     const v = att.answers[k];
@@ -1022,6 +1041,7 @@
         for (let x = 0; x <= fd.points; x += 0.5) opts.push(x);
         fb = `<div class="solution"><div class="sol-head">Musterlösung</div>${fd.solution}</div>
           ${S.isEmpty(fd, v) ? '<div class="fb wrong">Keine Antwort, 0 Punkte</div>' : `
+          ${kwHtml(fd, p, v)}
           <label class="self">Ihre Selbstbewertung:
             <select data-self="${k}"><option value="">– Punkte wählen –</option>
             ${opts.map((x) => `<option value="${x}" ${att.self[k] != null && Number(att.self[k]) === x ? 'selected' : ''}>${fmt(x, x % 1 ? 1 : 0)} von ${fd.points}</option>`).join('')}
