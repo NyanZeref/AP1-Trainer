@@ -286,14 +286,45 @@
     const scoreBadge = checked
       ? `<span class="badge ${r.score >= r.max ? 'ok' : r.score > 0 ? 'partial' : 'wrong'}">${pts(r.score)} / ${pts(r.max)} P.${r.pending ? ' · Selbstbewertung offen' : ''}</span>`
       : '';
-    return `<section class="part" id="part-${t.id}-${p.id}" data-t="${t.id}" data-p="${p.id}">
-      <header><span class="plabel">${esc(p.label)}</span><span class="muted">${pts(p.points)} ${p.points === 1 ? 'Punkt' : 'Punkte'}</span>${scoreBadge}</header>
+    const flagged = isFlagged(att, t, p);
+    const flagBtn = att.finishedAt
+      ? (flagged ? '<span class="badge warn" title="Diese Teilaufgabe hatten Sie als unsicher markiert">⚑ markiert</span>' : '')
+      : `<button class="flagbtn ${flagged ? 'on' : ''}" data-act="flag" data-t="${t.id}" data-p="${p.id}" aria-pressed="${flagged}" title="Als unsicher markieren, um später darauf zurückzukommen">⚑ ${flagged ? 'Markiert' : 'Markieren'}</button>`;
+    return `<section class="part ${flagged ? 'flagged' : ''}" id="part-${t.id}-${p.id}" data-t="${t.id}" data-p="${p.id}">
+      <header><span class="plabel">${esc(p.label)}</span><span class="muted">${pts(p.points)} ${p.points === 1 ? 'Punkt' : 'Punkte'}</span>${scoreBadge}<span class="flagslot">${flagBtn}</span></header>
       <div class="prompt">${p.prompt}</div>
       ${p.figure ? `<div class="figure">${p.figure}</div>` : ''}
       <div class="fields">${p.fields.map((fd) => renderField(att, t, p, fd, checked)).join('')}</div>
       ${!checked && att.mode === 'practice' ? `<div class="part-actions"><button class="btn primary" data-act="check" data-t="${t.id}" data-p="${p.id}">Antwort prüfen</button></div>` : ''}
       ${checked && p.explanation ? `<div class="explain"><div class="sol-head">Lösungsweg</div>${p.explanation}</div>` : ''}
     </section>`;
+  }
+
+  // ------------------------------------------------------------ Markierungen
+  const isFlagged = (att, t, p) => !!(att.flags && att.flags[pkey(t, p)]);
+  function toggleFlag(att, tid, pid) {
+    att.flags = att.flags || {};
+    const k = tid + '.' + pid;
+    if (att.flags[k]) delete att.flags[k]; else att.flags[k] = true;
+    save();
+  }
+  const partEmpty = (att, t, p) => p.fields.every((fd) => S.isEmpty(fd, att.answers[key(t, p, fd)]));
+  const partIncomplete = (att, t, p) => p.fields.some((fd) => S.isEmpty(fd, att.answers[key(t, p, fd)]));
+  const flagCount = (att, t) => t.parts.filter((p) => isFlagged(att, t, p)).length;
+  const partName = (t, p, ti) => `Aufgabe ${ti + 1}${p.label ? ' ' + p.label : ''}`;
+
+  /** Liste der markierten und unvollständigen Teilaufgaben mit Sprunglinks. */
+  function reviewHtml(att, inst) {
+    const flagged = [], open = [];
+    inst.tasks.forEach((t, ti) => t.parts.forEach((p) => {
+      const link = (extra) => `<button class="linkbtn" data-act="goto" data-i="${ti}" data-t="${t.id}" data-p="${p.id}">${esc(partName(t, p, ti))}${extra || ''}</button>`;
+      if (isFlagged(att, t, p)) flagged.push(link());
+      if (partIncomplete(att, t, p)) open.push(link(partEmpty(att, t, p) ? '' : ' <span class="muted small">(teilweise)</span>'));
+    }));
+    return `<div class="review">
+      <div><strong>⚑ Markiert (${flagged.length})</strong>${flagged.length ? `<div class="review-list">${flagged.join('')}</div>` : '<p class="muted small">Keine Teilaufgaben markiert.</p>'}</div>
+      <div><strong>Nicht oder nicht vollständig beantwortet (${open.length})</strong>${open.length ? `<div class="review-list">${open.join('')}</div>` : '<p class="muted small">Alles ausgefüllt.</p>'}</div>
+    </div>`;
   }
 
   function findPart(inst, tid, pid) {
@@ -324,7 +355,8 @@
 
     const tabs = inst.tasks.map((x, i) => {
       const pr = progress(att, x);
-      return `<button class="tab ${i === ti ? 'active' : ''}" data-act="tab" data-i="${i}">Aufgabe ${i + 1}<small>${pr.done}/${pr.total} · ${x.points} P.</small></button>`;
+      const fc = flagCount(att, x);
+      return `<button class="tab ${i === ti ? 'active' : ''}" data-act="tab" data-i="${i}">Aufgabe ${i + 1}${fc ? ` <span class="tabflag" title="${fc} markiert">⚑ ${fc}</span>` : ''}<small>${pr.done}/${pr.total} · ${x.points} P.</small></button>`;
     }).join('');
 
     app.innerHTML = `
@@ -367,6 +399,7 @@
     const box = document.getElementById('confirm');
     box.innerHTML = `<div class="notice confirm">
       <p><strong>${att.mode === 'exam' ? 'Klausur abgeben?' : 'Übung beenden?'}</strong> Sie haben ${done} von ${total} Antwortfeldern ausgefüllt. Danach können Sie die Antworten nicht mehr ändern.</p>
+      ${reviewHtml(att, inst)}
       <div class="row-actions"><button class="btn primary" data-act="finish">${att.mode === 'exam' ? 'Ja, abgeben' : 'Ja, auswerten'}</button>
       <button class="btn" data-act="cancel-finish">Weiter bearbeiten</button></div></div>`;
     box.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -386,7 +419,20 @@
       <div class="table-wrap"><table class="data"><thead><tr><th>Aufgabe</th><th>Punkte</th></tr></thead><tbody>
         ${r.tasks.map((x) => `<tr><td><a href="#task-${x.id}" data-act="jump" data-id="${x.id}">${esc(x.title)}</a></td><td>${pts(x.score)} / ${x.max}${x.pending ? ' <span class="badge warn">offen: ' + x.pending + '</span>' : ''}</td></tr>`).join('')}
       </tbody></table></div>
+      ${flaggedSummary(att, inst)}
       ${set && set.kind === 'exam' ? gradeTable(r) : ''}`;
+  }
+
+  function flaggedSummary(att, inst) {
+    const items = [];
+    inst.tasks.forEach((t, ti) => t.parts.forEach((p) => {
+      if (!isFlagged(att, t, p)) return;
+      const pr = partResult(att, t, p);
+      const cls = pr.pending ? 'warn' : pr.score >= pr.max ? 'ok' : pr.score > 0 ? 'partial' : 'wrong';
+      items.push(`<button class="linkbtn" data-act="jumppart" data-t="${t.id}" data-p="${p.id}">${esc(partName(t, p, ti))} <span class="badge ${cls}">${pts(pr.score)} / ${pts(pr.max)}</span></button>`);
+    }));
+    if (!items.length) return '';
+    return `<h3 class="grade-head">⚑ Ihre markierten Teilaufgaben</h3><div class="review-list">${items.join('')}</div>`;
   }
 
   /** IHK-Punkte-Noten-Schlüssel mit hervorgehobener eigener Note. */
@@ -508,6 +554,32 @@
     }
     if (act === 'ask-finish' && att) { showConfirm(att); return; }
     if (act === 'cancel-finish') { document.getElementById('confirm').innerHTML = ''; return; }
+    if (act === 'flag' && att && !att.finishedAt) {
+      toggleFlag(att, el.dataset.t, el.dataset.p);
+      rerenderPart(att, el.dataset.t, el.dataset.p);
+      const inst = getInstance(att);
+      const ti = att.ui.task || 0;
+      const tab = app.querySelectorAll('.tab')[ti];
+      if (tab) {
+        const fc = flagCount(att, inst.tasks[ti]);
+        const old = tab.querySelector('.tabflag');
+        if (old) old.remove();
+        if (fc) tab.querySelector('small').insertAdjacentHTML('beforebegin', `<span class="tabflag" title="${fc} markiert">⚑ ${fc}</span>`);
+      }
+      return;
+    }
+    if (act === 'jumppart') {
+      const target = document.getElementById(`part-${el.dataset.t}-${el.dataset.p}`);
+      if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); target.classList.add('pulse'); setTimeout(() => target.classList.remove('pulse'), 1500); }
+      return;
+    }
+    if (act === 'goto' && att && !att.finishedAt) {
+      att.ui.task = Number(el.dataset.i); save();
+      renderAttempt(att);
+      const target = document.getElementById(`part-${el.dataset.t}-${el.dataset.p}`);
+      if (target) { target.scrollIntoView({ block: 'start' }); target.classList.add('pulse'); setTimeout(() => target.classList.remove('pulse'), 1500); }
+      return;
+    }
     if (act === 'finish' && att) { clearInterval(timerHandle); finish(att); return; }
     if (act === 'jump') {
       e.preventDefault();

@@ -174,6 +174,18 @@ input:disabled, select:disabled, textarea:disabled { opacity: .85; }
 .checks label.missed { outline: 2px dashed var(--ok); }
 
 .part-actions { margin-top: 1rem; }
+.flagslot { margin-left: auto; }
+.part > header .badge + .flagslot { margin-left: 0; }
+.flagbtn { font: inherit; font-size: .85rem; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; padding: .2rem .7rem; cursor: pointer; }
+.flagbtn:hover { color: var(--part); border-color: var(--part); }
+.flagbtn.on { color: var(--part); background: var(--part-bg); border-color: var(--part); }
+.part.flagged { border-left: 4px solid var(--part); }
+.part.pulse { box-shadow: 0 0 0 3px var(--accent); transition: box-shadow .3s; }
+.tabflag { display: inline-block; margin-left: .3rem; font-size: .78rem; color: var(--part); background: var(--part-bg); border-radius: 999px; padding: 0 .45rem; }
+.review { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px 24px; margin: .75rem 0; }
+.review-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: .4rem; }
+.linkbtn { font: inherit; font-size: .9rem; color: var(--accent); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: .2rem .55rem; cursor: pointer; }
+.linkbtn:hover { border-color: var(--accent); }
 .fb { margin-top: .35rem; padding: .35rem .6rem; border-radius: 6px; font-size: .93rem; }
 .fb.ok { background: var(--ok-bg); color: var(--ok); }
 .fb.wrong { background: var(--bad-bg); color: var(--bad); }
