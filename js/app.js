@@ -47,6 +47,8 @@
 
   function newAttempt(setId, mode, extra) {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const set = AP1.getSet(setId);
+    if (mode === 'exam' && set && set.durationMin && extraPct() && !(extra && extra.only)) extra = Object.assign({ extraTime: extraPct() }, extra);
     data.attempts[id] = Object.assign({
       id, setId, mode, seed: randomSeed(), startedAt: Date.now(), finishedAt: null,
       answers: {}, self: {}, checked: {}, ui: { task: 0 },
@@ -222,7 +224,7 @@
       return `<li>${a.mode === 'exam' ? (set.kind === 'exam' ? 'Klausur' : 'Test') : 'Übung'} vom ${fmtDateTime(a.startedAt)} – ${r ? `${pts(r.percent)} %${set.kind === 'exam' && a.mode === 'exam' ? ` · Note ${r.grade.note}` : ''} <a class="btn small" href="#/r/${a.id}">Auswertung</a>` : `angefangen <a class="btn small primary" href="#/a/${a.id}">Weitermachen</a>`}</li>`;
     }).join('');
     const modes = mode ? [mode] : ['exam', 'practice'];
-    const btn = (m) => `<button class="btn ${m === 'exam' ? 'primary' : ''}" data-act="group-start" data-set="${esc(setId)}" data-seed="${seed}" data-mode="${m}">${m === 'exam' ? (set.kind === 'exam' ? 'Klausur starten' : 'Test starten') : 'Üben'}<small>${m === 'exam' ? (set.durationMin ? set.durationMin + ' Minuten, Auswertung am Ende' : 'Auswertung am Ende') : 'Lösung nach jeder Teilaufgabe'}</small></button>`;
+    const btn = (m) => `<button class="btn ${m === 'exam' ? 'primary' : ''}" data-act="group-start" data-set="${esc(setId)}" data-seed="${seed}" data-mode="${m}">${m === 'exam' ? (set.kind === 'exam' ? 'Klausur starten' : 'Test starten') : 'Üben'}<small>${m === 'exam' ? (set.durationMin ? withExtra(set.durationMin, extraPct()) + ' Minuten, Auswertung am Ende' : 'Auswertung am Ende') : 'Lösung nach jeder Teilaufgabe'}</small></button>`;
     app.innerHTML = `${AP1.nav('')}
       <section class="groupcard">
         <p class="muted small">👥 Gemeinsame Prüfung</p>
@@ -310,9 +312,28 @@
     if (a && !a.finishedAt) { a.time = tracker.att.time; AP1.storage.save(d); }
   });
 
+  // ------------------------------------------------------------ Nachteilsausgleich (Zeitverlängerung)
+  // Einstellung in data.settings.extraTime (Prozent). Jeder Klausur-Durchgang speichert beim Start
+  // seinen eigenen Wert in att.extraTime – spätere Änderungen betreffen laufende Klausuren nicht.
+  const EXTRA_OPTS = [0, 10, 20, 25, 30, 40, 50];
+  const extraPct = () => { const v = Number((data.settings || {}).extraTime); return EXTRA_OPTS.includes(v) ? v : 0; };
+  const withExtra = (min, pct) => Math.ceil(min * (100 + (pct || 0)) / 100);
+  /** Bearbeitungszeit eines Durchgangs in Minuten (inkl. Zeitverlängerung) oder null. */
+  const examMinutes = (att, inst) => (inst.durationMin ? withExtra(inst.durationMin, att.extraTime) : null);
+  const extraBadge = (att) => (att.extraTime ? ` <span class="badge" title="Nachteilsausgleich: ${att.extraTime} % mehr Bearbeitungszeit">⏱ +${att.extraTime} %</span>` : '');
+
+  function extraSettingHtml() {
+    const p = extraPct();
+    return `<section class="settingcard">
+      <label class="settingrow"><span><strong>⏱ Nachteilsausgleich</strong><br><span class="small muted">Zeitverlängerung für Klausuren</span></span>
+        <select data-act="extratime" aria-label="Zeitverlängerung">${EXTRA_OPTS.map((v) => `<option value="${v}"${v === p ? ' selected' : ''}>${v ? `+${v} % (${withExtra(90, v)} statt 90 Minuten)` : 'keine Verlängerung'}</option>`).join('')}</select></label>
+      <p class="small muted">Wurde Ihnen für die Abschlussprüfung eine Zeitverlängerung genehmigt, stellen Sie hier dieselbe Verlängerung ein, damit Sie unter realistischen Bedingungen üben. Sie gilt für alle ab jetzt gestarteten Klausuren, bereits laufende behalten ihre Zeit. Die Angabe wird nur in diesem Browser gespeichert.</p>
+    </section>`;
+  }
+
   function deadline(att, inst) {
     if (att.mode !== 'exam' || !inst.durationMin) return null;
-    return att.startedAt + inst.durationMin * 60000;
+    return att.startedAt + examMinutes(att, inst) * 60000;
   }
 
   function finish(att) {
@@ -431,7 +452,7 @@
     return `<article class="setrow${set.mix ? ' setrow-mix' : ''}">
       <div class="setrow-main"><h3>${set.mix ? '🔀 Prüfungsmix' : esc(set.title)}</h3><p class="muted small">${esc(set.subtitle || '')}</p><p class="small">${info}</p></div>
       <div class="setrow-actions">
-        <button class="btn primary" data-act="start" data-set="${esc(set.id)}" data-mode="exam">${exam ? 'Klausur' : 'Test'}<small>${set.durationMin ? set.durationMin + ' Min.' : 'ohne Zeitlimit'}</small></button>
+        <button class="btn primary" data-act="start" data-set="${esc(set.id)}" data-mode="exam">${exam ? 'Klausur' : 'Test'}<small>${set.durationMin ? withExtra(set.durationMin, extraPct()) + ' Min.' : 'ohne Zeitlimit'}</small></button>
         <button class="btn" data-act="start" data-set="${esc(set.id)}" data-mode="practice">Üben<small>mit Feedback</small></button>
       </div></article>`;
   }
@@ -444,7 +465,7 @@
     parts.push(`${atts.length} ${atts.length === 1 ? 'Durchgang' : 'Durchgänge'} (Prüfungen und Trainings) mit Ihren Antworten und Bearbeitungszeiten`);
     parts.push(`Lernstand für ${quiz} ${quiz === 1 ? 'Begriff' : 'Begriffe'} im Begriffs-Quiz`);
     if (data.settings && data.settings.examDate) parts.push('Ihr Prüfungstermin');
-    parts.push('Einstellungen (z. B. Quiz-Auswahl, ausgeblendete Hinweise, Hell/Dunkel und Schriftgröße)');
+    parts.push('Einstellungen (z. B. Quiz-Auswahl, ausgeblendete Hinweise, Hell/Dunkel und Schriftgröße, Zeitverlängerung)');
     return parts;
   }
 
@@ -872,13 +893,13 @@
     if (tab === '#/') {
       app.innerHTML = `${AP1.nav(tab)}${notices}
         ${planHtml()}
-        <p class="tabintro">Prüfungssimulationen nach Themen und Aufbau früherer AP1-Prüfungen. Jeder Durchgang erzeugt neue Zahlenwerte. <strong>Klausur</strong>: 90 Minuten, Auswertung mit Note am Ende. <strong>Üben</strong>: ohne Zeitlimit, Lösung nach jeder Teilaufgabe.</p>
+        <p class="tabintro">Prüfungssimulationen nach Themen und Aufbau früherer AP1-Prüfungen. Jeder Durchgang erzeugt neue Zahlenwerte. <strong>Klausur</strong>: ${withExtra(90, extraPct())} Minuten${extraPct() ? ` (90 + ${extraPct()} % Nachteilsausgleich – <a href="#/verlauf">ändern</a>)` : ''}, Auswertung mit Note am Ende. <strong>Üben</strong>: ohne Zeitlimit, Lösung nach jeder Teilaufgabe.</p>
         <p class="groupentry"><button class="linkbtn" data-act="group-new">👥 Gemeinsame Prüfung für eine Gruppe erstellen</button> <span class="muted small">– alle bekommen per Link dieselbe Variante</span></p>
         <div class="setlist">
           <article class="setrow setrow-random">
             <div class="setrow-main"><h3>🎲 Zufällige Prüfung</h3><p class="muted small">Eine der ${AP1.sets.filter((s) => s.kind === 'exam' && !s.mix).length} Prüfungen wird zufällig ausgewählt – bevorzugt eine, die Sie noch nicht abgeschlossen haben.</p></div>
             <div class="setrow-actions">
-              <button class="btn primary" data-act="start-random" data-mode="exam">Klausur<small>90 Min.</small></button>
+              <button class="btn primary" data-act="start-random" data-mode="exam">Klausur<small>${withExtra(90, extraPct())} Min.</small></button>
               <button class="btn" data-act="start-random" data-mode="practice">Üben<small>mit Feedback</small></button>
             </div></article>
           ${AP1.sets.filter((s) => s.mix).map((set) => setRow(set)).join('')}
@@ -923,6 +944,7 @@
     app.innerHTML = `${AP1.nav(tab)}${notices}
       <section>
         <p class="tabintro">Begriffs-Quiz: <strong>${known} von ${AP1.quizTerms.length}</strong> Abkürzungen sicher gelernt.</p>
+        ${extraSettingHtml()}
         ${planSettingHtml()}
         ${gradeHistoryHtml()}
         ${topicsHtml()}
@@ -1101,7 +1123,7 @@
     app.innerHTML = `
       <div class="bar">
         <a href="${backLink(att)}" class="back">← Übersicht</a>
-        <div class="bar-title">${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${inst.mix ? ' <span class="badge mixbadge" title="Aufgaben aus verschiedenen Prüfungen">🔀 Mix</span>' : ''}${att.group ? ` <span class="badge" title="Gemeinsame Variante – alle in der Gruppe haben dieselben Aufgaben">👥 ${variantCode(att.seed)}</span>` : ''}</div>
+        <div class="bar-title">${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${extraBadge(att)}${inst.mix ? ' <span class="badge mixbadge" title="Aufgaben aus verschiedenen Prüfungen">🔀 Mix</span>' : ''}${att.group ? ` <span class="badge" title="Gemeinsame Variante – alle in der Gruppe haben dieselben Aufgaben">👥 ${variantCode(att.seed)}</span>` : ''}</div>
         ${displayBtn()}
         ${dl ? '<div class="timer" id="timer" aria-live="off"></div>' : ''}
         <button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>
@@ -1175,7 +1197,8 @@
   function timeHtml(att, inst, r) {
     if (att.mode !== 'exam' || !inst.durationMin || !att.time || isReview(att)) return '';
     const MIN = 60000;
-    const total = inst.durationMin * MIN;
+    const minutes = examMinutes(att, inst);
+    const total = minutes * MIN;
     const fmtMin = (ms) => (ms < 30000 && ms > 0 ? '< 1' : String(Math.round(ms / MIN)));
     const rows = inst.tasks.map((t, i) => {
       const used = att.time[t.id] || 0;
@@ -1204,14 +1227,14 @@
     if (att.timeUp) tips.push('Die Zeit hat nicht gereicht. Planen Sie am Anfang grob ein: etwa <strong>' + Math.round(total / MIN / inst.maxPoints * 25) + ' Minuten je 25 Punkte</strong>, und lassen Sie ein paar Minuten zum Kontrollieren übrig.');
     else if (!worst && rows.every((x) => x.v.cls === 'ok')) tips.push('Gute Zeiteinteilung – alle Aufgaben lagen im Rahmen.');
     return `<h3 class="grade-head">⏱ Zeiteinteilung</h3>
-      <p class="small muted">Richtwert: Zeit anteilig nach Punkten (${inst.durationMin} Minuten für ${inst.maxPoints} Punkte). Der schwarze Strich markiert den Richtwert. Gezählt wird nur die Zeit, in der die Aufgabe geöffnet und die Seite sichtbar war.</p>
+      <p class="small muted">Richtwert: Zeit anteilig nach Punkten (${minutes} Minuten für ${inst.maxPoints} Punkte${att.extraTime ? `, inkl. ${att.extraTime} % Nachteilsausgleich` : ''}). Der schwarze Strich markiert den Richtwert. Gezählt wird nur die Zeit, in der die Aufgabe geöffnet und die Seite sichtbar war.</p>
       <div class="timing">${rows.map((x) => `<div class="timing-row">
           <div class="timing-name">${esc(x.t.title.split(' – ')[0])}<small>${pts(r.tasks[x.i].score)} / ${r.tasks[x.i].max} Punkte</small></div>
           <div class="timing-bar" role="img" aria-label="${fmtMin(x.used)} von ${fmtMin(x.target)} Minuten"><span class="used ${x.v.cls}" style="width:${(x.used / scale * 100).toFixed(1)}%"></span><span class="target" style="left:${(x.target / scale * 100).toFixed(1)}%" title="Richtwert"></span></div>
           <div class="timing-val"><strong>${fmtMin(x.used)} Min.</strong><small>Richtwert ${fmtMin(x.target)} Min.</small></div>
           <div class="timing-verdict"><span class="badge ${x.v.cls}"${x.v.tip ? ` title="${x.v.tip}"` : ''}>${x.v.text}</span></div>
         </div>`).join('')}</div>
-      <p class="small">Insgesamt <strong>${fmtMin(sum)} von ${inst.durationMin} Minuten</strong> an den Aufgaben gearbeitet${att.timeUp ? ' – Zeit abgelaufen' : `, abgegeben nach ${fmtMin(elapsed)} Minuten (${fmtMin(Math.max(0, total - elapsed))} Minuten Puffer)`}.${away > 2 * MIN ? ` Rund ${fmtMin(away)} Minuten war die Seite im Hintergrund oder die Übersicht geöffnet.` : ''}</p>
+      <p class="small">Insgesamt <strong>${fmtMin(sum)} von ${minutes} Minuten</strong> an den Aufgaben gearbeitet${att.timeUp ? ' – Zeit abgelaufen' : `, abgegeben nach ${fmtMin(elapsed)} Minuten (${fmtMin(Math.max(0, total - elapsed))} Minuten Puffer)`}.${away > 2 * MIN ? ` Rund ${fmtMin(away)} Minuten war die Seite im Hintergrund oder die Übersicht geöffnet.` : ''}</p>
       ${tips.map((x) => `<p class="small timing-tip">💡 ${x}</p>`).join('')}`;
   }
 
@@ -1266,7 +1289,7 @@
     app.innerHTML = `
       <div class="bar">
         <a href="${backLink(att)}" class="back">← Übersicht</a>
-        <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${inst.mix ? ' <span class="badge mixbadge" title="Aufgaben aus verschiedenen Prüfungen">🔀 Mix</span>' : ''}${att.group ? ` <span class="badge">👥 ${variantCode(att.seed)}</span>` : ''}</div>
+        <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${extraBadge(att)}${inst.mix ? ' <span class="badge mixbadge" title="Aufgaben aus verschiedenen Prüfungen">🔀 Mix</span>' : ''}${att.group ? ` <span class="badge">👥 ${variantCode(att.seed)}</span>` : ''}</div>
         ${displayBtn()}
         ${isReview(att) ? '' : '<button class="btn" data-act="share">🔗 Variante teilen</button>'}
         <button class="btn" data-act="start" data-set="${esc(att.setId)}" data-mode="${att.mode}">Neuer Durchgang</button>
@@ -1308,6 +1331,14 @@
 
   app.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.dataset.act === 'extratime') {
+      data.settings = Object.assign({}, data.settings, { extraTime: Number(el.value) });
+      if (!data.settings.extraTime) delete data.settings.extraTime;
+      save();
+      flash = data.settings.extraTime ? `Zeitverlängerung gespeichert: Klausuren dauern jetzt ${withExtra(90, data.settings.extraTime)} statt 90 Minuten.` : 'Zeitverlängerung ausgeschaltet: Klausuren dauern wieder 90 Minuten.';
+      renderHome();
+      return;
+    }
     if (el.dataset.act === 'examdate') {
       if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) {
         data.settings = Object.assign({}, data.settings, { examDate: el.value });

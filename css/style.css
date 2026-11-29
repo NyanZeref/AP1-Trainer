@@ -481,6 +481,12 @@ table.qlist td:last-child { white-space: nowrap; }
   .timing-val { text-align: right; }
 }
 
+/* Einstellungen in „Mein Fortschritt“ */
+.settingcard { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 1rem; }
+.settingrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.settingrow select { max-width: 100%; }
+.settingcard p { margin: .5rem 0 0; }
+
 /* Prüfungsmix */
 .setrow-mix { border-style: dashed; border-color: var(--accent); }
 .mixnote { background: var(--surface); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 1rem; }
