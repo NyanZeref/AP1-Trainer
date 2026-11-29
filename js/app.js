@@ -611,13 +611,13 @@
     return set ? { set, stat: weak } : null;
   }
 
-  function topicActions(topic, primary) {
-    const cls = primary ? 'btn small primary' : 'btn small';
-    if (topic.trainings.length) {
-      return topic.trainings.map((id) => AP1.getSet(id)).filter(Boolean).map((set) =>
-        `<button class="${cls}" data-act="start" data-set="${esc(set.id)}" data-mode="practice">${topic.trainings.length > 1 ? esc(set.title.replace('Training: ', '').replace(' & Übertragung', '')) : 'Training starten'}</button>`).join('');
-    }
-    return `<button class="${cls}" data-act="quiz-topic" data-cats="${esc(topic.quiz.join(','))}" title="Begriffs-Quiz mit passenden Themen starten">Begriffe üben</button>`;
+  /** Knöpfe je Thema: passendes Training; bei schwachen/ausbaufähigen Themen zusätzlich Begriffs-Quiz. */
+  function topicActions(topic, level) {
+    const cls = level === 'weak' ? 'btn small primary' : 'btn small';
+    const tr = topic.trainings.map((id) => AP1.getSet(id)).filter(Boolean).map((set) =>
+      `<button class="${cls}" data-act="start" data-set="${esc(set.id)}" data-mode="practice">${topic.trainings.length > 1 ? esc(set.title.replace('Training: ', '').replace(' & Übertragung', '')) : 'Training starten'}</button>`).join('');
+    const quiz = `<button class="btn small" data-act="quiz-topic" data-cats="${esc(topic.quiz.join(','))}" title="Begriffs-Quiz mit den passenden Abkürzungen starten">Begriffe üben</button>`;
+    return tr + (!tr || level !== 'good' ? quiz : '');
   }
 
   function topicsHtml() {
@@ -636,7 +636,7 @@
         <div class="topic-name">${esc(x.topic.label)}<small>${x.n > TOPIC_RECENT ? `letzte ${TOPIC_RECENT} von ${x.n}` : x.n} Teilaufgaben</small></div>
         <div class="topic-bar" role="img" aria-label="${p} Prozent"><span style="width:${Math.max(p, 1)}%"></span></div>
         <div class="topic-pct"><strong>${p} %</strong><small>${lvl.label}</small></div>
-        <div class="topic-act">${topicActions(x.topic, lvl.cls === 'weak')}</div>
+        <div class="topic-act">${topicActions(x.topic, lvl.cls)}</div>
       </div>`;
     };
     return `${head}
