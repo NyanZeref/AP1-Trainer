@@ -272,12 +272,51 @@
     return { done, total };
   }
 
+  // ------------------------------------------------------------ Zeiterfassung je Aufgabe (Klausur mit Zeitlimit)
+  // Gezählt wird nur, solange die Seite sichtbar ist. Gespeichert in att.time = { aufgabenId: Millisekunden }.
+  const tracker = { att: null, taskId: null, since: 0 };
+  function trackPause() {
+    if (!tracker.since) return false;
+    const dt = Date.now() - tracker.since;
+    tracker.since = 0;
+    if (dt <= 0 || dt > 4 * 3600000) return false;
+    const a = tracker.att;
+    a.time = a.time || {};
+    a.time[tracker.taskId] = (a.time[tracker.taskId] || 0) + dt;
+    return true;
+  }
+  function trackResume() {
+    if (tracker.att && !tracker.att.finishedAt && !document.hidden) tracker.since = Date.now();
+  }
+  function trackSet(att, taskId) {
+    const changed = trackPause();
+    tracker.att = att; tracker.taskId = taskId;
+    trackResume();
+    if (changed) save();
+  }
+  function trackEnd() {
+    const changed = trackPause();
+    tracker.att = null; tracker.taskId = null;
+    return changed;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (trackPause()) save(); } else trackResume();
+  });
+  // Beim Verlassen/Neuladen nur die Zeit in den gespeicherten Stand übernehmen (alles andere ist bereits gespeichert)
+  window.addEventListener('pagehide', () => {
+    if (!trackPause()) return;
+    const d = AP1.storage.load();
+    const a = d.attempts && d.attempts[tracker.att.id];
+    if (a && !a.finishedAt) { a.time = tracker.att.time; AP1.storage.save(d); }
+  });
+
   function deadline(att, inst) {
     if (att.mode !== 'exam' || !inst.durationMin) return null;
     return att.startedAt + inst.durationMin * 60000;
   }
 
   function finish(att) {
+    if (tracker.att === att) trackEnd();
     if (!att.finishedAt) { att.finishedAt = Date.now(); save(); }
     location.hash = '#/r/' + att.id;
   }
@@ -285,6 +324,7 @@
   // ------------------------------------------------------------ Routing
   function route() {
     clearInterval(timerHandle);
+    if (trackEnd()) save();
     const h = location.hash || '#/';
     if (h === '#/info') { renderInfo(); window.scrollTo(0, 0); return; }
     const g = h.match(/^#\/g\/([^/]+)\/([0-9a-z]{1,7})(?:\/(exam|practice))?$/i);
@@ -401,7 +441,7 @@
     const atts = Object.values(data.attempts || {});
     const quiz = Object.keys(data.quiz || {}).length;
     const parts = [];
-    parts.push(`${atts.length} ${atts.length === 1 ? 'Durchgang' : 'Durchgänge'} (Prüfungen und Trainings) mit Ihren Antworten`);
+    parts.push(`${atts.length} ${atts.length === 1 ? 'Durchgang' : 'Durchgänge'} (Prüfungen und Trainings) mit Ihren Antworten und Bearbeitungszeiten`);
     parts.push(`Lernstand für ${quiz} ${quiz === 1 ? 'Begriff' : 'Begriffe'} im Begriffs-Quiz`);
     if (data.settings && data.settings.examDate) parts.push('Ihr Prüfungstermin');
     parts.push('Einstellungen (z. B. Quiz-Auswahl, ausgeblendete Hinweise, Hell/Dunkel und Schriftgröße)');
@@ -1079,9 +1119,12 @@
       </div>
       <p class="muted small center">Dezimalzahlen mit Komma oder Punkt eingeben, z. B. 44,53. Tausenderpunkte sind erlaubt, wenn ein Komma folgt (1.234,50). Antworten werden automatisch gespeichert.</p>`;
 
+    if (dl && !att.finishedAt) trackSet(att, t.id); else trackEnd();
     if (dl) {
       const el = document.getElementById('timer');
+      let n = 0;
       const tick = () => {
+        if (++n % 15 === 0 && tracker.since) { trackPause(); trackResume(); save(); }
         const rem = dl - Date.now();
         if (rem <= 0) { clearInterval(timerHandle); att.timeUp = true; finish(att); return; }
         const m = Math.floor(rem / 60000), s = Math.floor((rem % 60000) / 1000);
@@ -1123,8 +1166,53 @@
       <div class="table-wrap"><table class="data"><thead><tr><th>Aufgabe</th><th>Punkte</th></tr></thead><tbody>
         ${r.tasks.map((x) => `<tr><td><a href="#task-${x.id}" data-act="jump" data-id="${x.id}">${esc(x.title)}</a></td><td>${pts(x.score)} / ${x.max}${x.pending ? ' <span class="badge warn">offen: ' + x.pending + '</span>' : ''}</td></tr>`).join('')}
       </tbody></table></div>
+      ${timeHtml(att, inst, r)}
       ${flaggedSummary(att, inst)}
       ${graded ? gradeTable(r) : ''}`;
+  }
+
+  /** Zeiteinteilung: Bearbeitungszeit je Aufgabe im Vergleich zum Richtwert nach Punkten. */
+  function timeHtml(att, inst, r) {
+    if (att.mode !== 'exam' || !inst.durationMin || !att.time || isReview(att)) return '';
+    const MIN = 60000;
+    const total = inst.durationMin * MIN;
+    const fmtMin = (ms) => (ms < 30000 && ms > 0 ? '< 1' : String(Math.round(ms / MIN)));
+    const rows = inst.tasks.map((t, i) => {
+      const used = att.time[t.id] || 0;
+      const target = total * t.points / inst.maxPoints;
+      const res = r.tasks[i];
+      const pct = res.max ? res.score / res.max * 100 : 0;
+      let v;
+      if (used > target * 1.3 && used - target > 3 * MIN) v = { cls: 'wrong', text: 'deutlich zu lang' };
+      else if (used > target * 1.1 && used - target > MIN) v = { cls: 'partial', text: 'etwas zu lang' };
+      else if (used < target * 0.5 && pct < 70 && !res.pending) v = { cls: 'partial', text: 'sehr schnell', tip: 'Wenig Zeit und unter 70 % der Punkte – vielleicht zu flüchtig bearbeitet?' };
+      else v = { cls: 'ok', text: 'im Rahmen' };
+      return { t, i, used, target, pct, v };
+    });
+    const sum = rows.reduce((s, x) => s + x.used, 0);
+    const elapsed = Math.min((att.finishedAt || Date.now()) - att.startedAt, total);
+    const away = elapsed - sum;
+    const scale = Math.max(...rows.map((x) => Math.max(x.used, x.target))) || 1;
+    const worst = rows.filter((x) => x.v.cls === 'wrong').sort((a, b) => (b.used - b.target) - (a.used - a.target))[0];
+    const tips = [];
+    const rushed = rows.filter((x) => x.v.text.startsWith('sehr schnell')).sort((a, b) => a.pct - b.pct)[0];
+    if (worst) {
+      tips.push(`In der <strong>${esc(worst.t.title.split(' – ')[0])}</strong> haben Sie rund ${fmtMin(worst.used - worst.target)} Minuten länger gebraucht als vorgesehen.`
+        + (rushed ? ` Diese Zeit hat vermutlich in der <strong>${esc(rushed.t.title.split(' – ')[0])}</strong> gefehlt (${fmtMin(rushed.used)} statt ${fmtMin(rushed.target)} Minuten, ${Math.round(rushed.pct)} % der Punkte).` : '')
+        + ' Tipp: Bleiben Sie nicht an einer Teilaufgabe hängen – markieren (⚑) und später zurückkehren.');
+    }
+    if (att.timeUp) tips.push('Die Zeit hat nicht gereicht. Planen Sie am Anfang grob ein: etwa <strong>' + Math.round(total / MIN / inst.maxPoints * 25) + ' Minuten je 25 Punkte</strong>, und lassen Sie ein paar Minuten zum Kontrollieren übrig.');
+    else if (!worst && rows.every((x) => x.v.cls === 'ok')) tips.push('Gute Zeiteinteilung – alle Aufgaben lagen im Rahmen.');
+    return `<h3 class="grade-head">⏱ Zeiteinteilung</h3>
+      <p class="small muted">Richtwert: Zeit anteilig nach Punkten (${inst.durationMin} Minuten für ${inst.maxPoints} Punkte). Der schwarze Strich markiert den Richtwert. Gezählt wird nur die Zeit, in der die Aufgabe geöffnet und die Seite sichtbar war.</p>
+      <div class="timing">${rows.map((x) => `<div class="timing-row">
+          <div class="timing-name">${esc(x.t.title.split(' – ')[0])}<small>${pts(r.tasks[x.i].score)} / ${r.tasks[x.i].max} Punkte</small></div>
+          <div class="timing-bar" role="img" aria-label="${fmtMin(x.used)} von ${fmtMin(x.target)} Minuten"><span class="used ${x.v.cls}" style="width:${(x.used / scale * 100).toFixed(1)}%"></span><span class="target" style="left:${(x.target / scale * 100).toFixed(1)}%" title="Richtwert"></span></div>
+          <div class="timing-val"><strong>${fmtMin(x.used)} Min.</strong><small>Richtwert ${fmtMin(x.target)} Min.</small></div>
+          <div class="timing-verdict"><span class="badge ${x.v.cls}"${x.v.tip ? ` title="${x.v.tip}"` : ''}>${x.v.text}</span></div>
+        </div>`).join('')}</div>
+      <p class="small">Insgesamt <strong>${fmtMin(sum)} von ${inst.durationMin} Minuten</strong> an den Aufgaben gearbeitet${att.timeUp ? ' – Zeit abgelaufen' : `, abgegeben nach ${fmtMin(elapsed)} Minuten (${fmtMin(Math.max(0, total - elapsed))} Minuten Puffer)`}.${away > 2 * MIN ? ` Rund ${fmtMin(away)} Minuten war die Seite im Hintergrund oder die Übersicht geöffnet.` : ''}</p>
+      ${tips.map((x) => `<p class="small timing-tip">💡 ${x}</p>`).join('')}`;
   }
 
   /** Kasten „Fehler wiederholen“ in der Auswertung. */

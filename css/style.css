@@ -460,6 +460,27 @@ table.qlist td:last-child { white-space: nowrap; }
   .topic-act { grid-column: 1 / -1; order: 4; justify-content: flex-start; }
 }
 
+/* Zeiteinteilung */
+.timing { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 14px; margin-bottom: .5rem; }
+.timing-row { display: grid; grid-template-columns: 9rem minmax(6rem, 1fr) 8.5rem 11rem; align-items: center; gap: 6px 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.timing-row:last-child { border-bottom: 0; }
+.timing-name { font-weight: 600; }
+.timing-name small, .timing-val small { display: block; font-weight: 400; font-size: .78rem; color: var(--muted); }
+.timing-bar { position: relative; height: 12px; background: var(--surface-2); border-radius: 999px; }
+.timing-bar .used { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--ok); }
+.timing-bar .used.partial { background: var(--part); }
+.timing-bar .used.wrong { background: var(--bad); }
+.timing-bar .target { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; box-shadow: 0 0 0 2px var(--surface); }
+.timing-val { font-variant-numeric: tabular-nums; }
+.timing-verdict { text-align: right; }
+.timing-tip { background: var(--surface-2); border-radius: 8px; padding: .45rem .7rem; }
+@media (max-width: 640px) {
+  .timing-row { grid-template-columns: 1fr auto; }
+  .timing-bar { grid-column: 1 / -1; order: 3; }
+  .timing-verdict { grid-column: 1 / -1; order: 4; text-align: left; }
+  .timing-val { text-align: right; }
+}
+
 /* Prüfungsmix */
 .setrow-mix { border-style: dashed; border-color: var(--accent); }
 .mixnote { background: var(--surface); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 1rem; }
