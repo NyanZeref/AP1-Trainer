@@ -267,7 +267,10 @@ table.grade-table tr.mine td { background: var(--accent); color: var(--accent-te
 .plan-setup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .plan-setup p { margin: .2rem 0 0; }
 .plan-form { display: flex; gap: 8px; align-items: center; }
-.plan-form input[type=date] { width: auto; }
+.plan-form input[type=date] { width: auto; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .45rem .6rem; }
+.plan-skip { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-skip .linkbtn { background: transparent; color: var(--muted); }
+.plan-skip .linkbtn:hover { color: var(--text); }
 .plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .plan-head p { margin: .2rem 0 0; }
 .plan-count { display: flex; align-items: baseline; gap: 8px; }

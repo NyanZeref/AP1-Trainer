@@ -222,13 +222,31 @@
     return items;
   }
 
+  /** Erinnerung an den Prüfungstermin ausgeblendet? ('never' = dauerhaft, Zahl = bis zu diesem Zeitpunkt) */
+  function planHidden() {
+    const h = data.settings && data.settings.planHidden;
+    return h === 'never' || (typeof h === 'number' && Date.now() < h);
+  }
+
+  /** Hinweis in „Mein Fortschritt“, um ausgeblendeten Countdown wieder zu aktivieren. */
+  function planSettingHtml() {
+    const s = data.settings || {};
+    if (s.examDate) return '';
+    if (!planHidden()) return '';
+    const txt = s.planHidden === 'never' ? 'dauerhaft ausgeblendet' : `bis ${new Date(s.planHidden).toLocaleDateString('de-DE')} ausgeblendet`;
+    return `<p class="small muted">📅 Countdown und Lernplan sind ${txt}. <button class="linkbtn" data-act="plan-show">Jetzt Prüfungstermin eintragen</button></p>`;
+  }
+
   function planHtml() {
     const iso = data.settings && data.settings.examDate;
-    if (!iso || (data.settings && data.settings.editDate)) {
+    const editing = data.settings && data.settings.editDate;
+    if (!iso && !editing && planHidden()) return '';
+    if (!iso || editing) {
       return `<section class="plan plan-setup">
         <div><strong>📅 Wann ist Ihre AP1?</strong><p class="muted small">Tragen Sie Ihren Prüfungstermin ein. Dann sehen Sie hier die verbleibenden Tage und jeden Tag einen passenden Lernplan.</p></div>
         <div class="plan-form"><input type="date" data-act="examdate" min="${isoToday()}" value="${iso || ''}" aria-label="Prüfungstermin">
-        ${iso ? '<button class="btn small ghost" data-act="plan-cancel">Abbrechen</button>' : ''}</div>
+        ${iso || editing ? '<button class="btn small ghost" data-act="plan-cancel">Abbrechen</button>' : ''}</div>
+        ${iso || editing ? '' : `<div class="plan-skip"><button class="linkbtn" data-act="plan-skip">Erst einmal überspringen</button><button class="linkbtn" data-act="plan-never">Nicht mehr erinnern</button></div>`}
       </section>`;
     }
     const days = daysLeft(iso);
@@ -432,6 +450,7 @@
     app.innerHTML = `${AP1.nav(tab)}${notices}
       <section>
         <p class="tabintro">Begriffs-Quiz: <strong>${known} von ${AP1.quizTerms.length}</strong> Abkürzungen sicher gelernt.</p>
+        ${planSettingHtml()}
         ${gradeHistoryHtml()}
         <h2>Meine Durchgänge</h2>
         ${atts.length ? `<div class="table-wrap"><table class="data list"><thead><tr><th>Aufgabensatz</th><th>Modus</th><th>Gestartet</th><th>Status</th><th>Punkte</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Noch keine Durchgänge.</p>'}
@@ -725,6 +744,7 @@
       if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) {
         data.settings = Object.assign({}, data.settings, { examDate: el.value });
         delete data.settings.editDate;
+        delete data.settings.planHidden;
         save(); renderHome();
       }
       return;
@@ -774,6 +794,17 @@
       if (act === 'plan-edit') data.settings.editDate = true; else delete data.settings.editDate;
       save(); renderHome();
       if (act === 'plan-edit') { const inp = app.querySelector('[data-act=examdate]'); if (inp) inp.focus(); }
+      return;
+    }
+    if (act === 'plan-skip' || act === 'plan-never') {
+      data.settings = Object.assign({}, data.settings, { planHidden: act === 'plan-never' ? 'never' : Date.now() + 7 * DAY });
+      save(); renderHome();
+      return;
+    }
+    if (act === 'plan-show') {
+      data.settings = Object.assign({}, data.settings, { editDate: true });
+      delete data.settings.planHidden;
+      save(); location.hash = '#/';
       return;
     }
     if (act === 'plan-clear') {
