@@ -275,6 +275,18 @@ table.grade-table tr.mine td { background: var(--accent); color: var(--accent-te
 .info-checks li::before { content: '✓'; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 800; }
 .info-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .7rem .9rem; margin: .8rem 0; }
 
+/* Fehler wiederholen */
+.retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; background: var(--surface-2); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: .7rem 1rem; margin: .8rem 0; }
+.retry p { margin: .2rem 0 0; }
+.retry > div { flex: 1 1 280px; }
+.retry-ok { border-left-color: var(--ok); color: var(--ok); display: block; }
+details.ctxpart { padding: 10px 16px; opacity: .9; }
+details.ctxpart > summary { cursor: pointer; color: var(--muted); }
+details.ctxpart > summary strong { color: var(--text); }
+details.ctxpart[open] > summary { margin-bottom: .5rem; }
+.ctxitem { border-top: 1px solid var(--border); padding-top: .6rem; margin-top: .6rem; }
+.ctxitem .plabel { font-weight: 700; }
+
 /* Dialog */
 .dlg-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(10, 12, 16, .55); display: grid; place-items: center; padding: 16px; }
 .dlg { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.35); width: min(100%, 520px); padding: 20px 22px; }

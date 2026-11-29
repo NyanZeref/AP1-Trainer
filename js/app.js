@@ -18,25 +18,60 @@
     if (!instances.has(att.id)) {
       const set = AP1.getSet(att.setId);
       if (!set) return null;
-      instances.set(att.id, AP1.generate(set, att.seed));
+      const inst = AP1.generate(set, att.seed);
+      instances.set(att.id, att.only ? filterInstance(inst, att.only) : inst);
     }
     return instances.get(att.id);
   }
 
-  function newAttempt(setId, mode) {
+  /**
+   * Fehler-Wiederholung: nur die angegebenen Teilaufgaben ('t1.aa', …) behalten.
+   * Vorherige Teilaufgaben derselben Aufgabe bleiben als reiner „Zusammenhang“ erhalten
+   * (ohne Antwortfelder), weil spätere Teilaufgaben oft auf deren Angaben aufbauen.
+   */
+  function filterInstance(inst, only) {
+    const want = new Set(only);
+    const tasks = inst.tasks.map((t, ti) => {
+      const idx = t.parts.map((p, i) => (want.has(t.id + '.' + p.id) ? i : -1)).filter((i) => i >= 0);
+      if (!idx.length) return null;
+      const last = Math.max(...idx);
+      const parts = t.parts.slice(0, last + 1)
+        .map((p, i) => (idx.includes(i) ? p : Object.assign({}, p, { contextOnly: true, fields: [], points: 0, explanation: '' })));
+      return Object.assign({}, t, { parts, num: ti + 1, points: parts.reduce((s, p) => s + p.points, 0) });
+    }).filter(Boolean);
+    return Object.assign({}, inst, { tasks, maxPoints: tasks.reduce((s, t) => s + t.points, 0), durationMin: null });
+  }
+
+  /** Wiederholungen (nur Teil einer Prüfung) zählen nicht für Bestwerte, Verlauf und Lernplan. */
+  const isReview = (a) => !!(a && a.only);
+
+  function newAttempt(setId, mode, extra) {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    data.attempts[id] = {
+    data.attempts[id] = Object.assign({
       id, setId, mode, seed: randomSeed(), startedAt: Date.now(), finishedAt: null,
       answers: {}, self: {}, checked: {}, ui: { task: 0 },
-    };
+    }, extra || {});
     save();
     location.hash = '#/a/' + id;
+  }
+
+  /** Teilaufgaben mit Punktabzug (ohne noch nicht selbst bewertete Freitexte). */
+  function wrongParts(att, inst) {
+    const keys = [];
+    let pending = 0;
+    inst.tasks.forEach((t) => t.parts.forEach((p) => {
+      if (p.contextOnly) return;
+      const r = partResult(att, t, p);
+      if (r.pending) { pending++; return; }
+      if (r.score < r.max) keys.push(t.id + '.' + p.id);
+    }));
+    return { keys, pending };
   }
 
   /** Neuester angefangene, noch fortsetzbare Durchgang zu Aufgabensatz und Modus (abgelaufene Klausuren zählen nicht). */
   function resumable(setId, mode) {
     return Object.values(data.attempts)
-      .filter((a) => a.setId === setId && a.mode === mode && !a.finishedAt)
+      .filter((a) => a.setId === setId && a.mode === mode && !a.finishedAt && !isReview(a))
       .filter((a) => { const inst = getInstance(a); const dl = inst && deadline(a, inst); return inst && (!dl || Date.now() < dl); })
       .sort((a, b) => b.startedAt - a.startedAt)[0] || null;
   }
@@ -184,7 +219,7 @@
   function setStatus(set) {
     let best = null, running = null;
     Object.values(data.attempts).forEach((att) => {
-      if (att.setId !== set.id) return;
+      if (att.setId !== set.id || isReview(att)) return;
       const inst = getInstance(att);
       if (!inst) return;
       if (att.finishedAt) {
@@ -326,7 +361,7 @@
   function bestPercent(setId, mode) {
     let best = null;
     Object.values(data.attempts).forEach((a) => {
-      if (a.setId !== setId || !a.finishedAt || (mode && a.mode !== mode)) return;
+      if (a.setId !== setId || !a.finishedAt || isReview(a) || (mode && a.mode !== mode)) return;
       const inst = getInstance(a);
       if (!inst) return;
       const p = attemptResult(a, inst).percent;
@@ -340,7 +375,7 @@
 
   function planItems(days) {
     const today = startOfDay(Date.now());
-    const atts = Object.values(data.attempts).filter((a) => a.finishedAt);
+    const atts = Object.values(data.attempts).filter((a) => a.finishedAt && !isReview(a));
     const exams = AP1.sets.filter((s) => s.kind === 'exam');
     const trainings = AP1.sets.filter((s) => s.kind !== 'exam');
     const kindOf = (a) => (AP1.getSet(a.setId) || {}).kind;
@@ -439,7 +474,7 @@
   /** Abgeschlossene Klausuren (Klausurmodus, Prüfungen) in zeitlicher Reihenfolge. */
   function examHistory() {
     return Object.values(data.attempts)
-      .filter((a) => a.finishedAt && a.mode === 'exam')
+      .filter((a) => a.finishedAt && a.mode === 'exam' && !isReview(a))
       .map((a) => {
         const set = AP1.getSet(a.setId);
         const inst = set && set.kind === 'exam' ? getInstance(a) : null;
@@ -595,7 +630,7 @@
       }
       return `<tr>
         <td>${set ? esc(set.title) : esc(att.setId)}</td>
-        <td>${att.mode === 'exam' ? 'Klausur' : 'Übung'}</td>
+        <td>${isReview(att) ? 'Fehler wiederholen' : att.mode === 'exam' ? 'Klausur' : 'Übung'}</td>
         <td>${fmtDateTime(att.startedAt)}</td>
         <td>${status}</td>
         <td>${scoreCell}</td>
@@ -684,6 +719,24 @@
       ${input}${fb}</div>`;
   }
 
+  /** Rendert die Teilaufgaben einer Aufgabe; aufeinanderfolgende Zusammenhang-Teile werden zu einem Kasten gebündelt. */
+  function renderParts(att, t, forceChecked) {
+    const out = [];
+    let ctx = [];
+    const flush = () => {
+      if (!ctx.length) return;
+      const labels = ctx.map((p) => p.label).filter(Boolean);
+      const range = labels.length > 1 ? `${labels[0]} bis ${labels[labels.length - 1]}` : labels[0] || '';
+      out.push(`<details class="part ctxpart"><summary><strong>Zusammenhang${range ? ': Teilaufgabe' + (labels.length > 1 ? 'n ' : ' ') + esc(range) : ''}</strong> – hatten Sie richtig. Aufklappen, falls die folgende Teilaufgabe darauf aufbaut.</summary>
+        ${ctx.map((p) => `<div class="ctxitem"><span class="plabel">${esc(p.label)}</span><div class="prompt">${p.prompt}</div>${p.figure ? `<div class="figure">${p.figure}</div>` : ''}</div>`).join('')}
+      </details>`);
+      ctx = [];
+    };
+    t.parts.forEach((p) => { if (p.contextOnly) ctx.push(p); else { flush(); out.push(renderPart(att, t, p, forceChecked)); } });
+    flush();
+    return out.join('');
+  }
+
   function renderPart(att, t, p, forceChecked) {
     const checked = forceChecked || !!att.checked[pkey(t, p)];
     const r = partResult(att, t, p);
@@ -715,7 +768,8 @@
   const partEmpty = (att, t, p) => p.fields.every((fd) => S.isEmpty(fd, att.answers[key(t, p, fd)]));
   const partIncomplete = (att, t, p) => p.fields.some((fd) => S.isEmpty(fd, att.answers[key(t, p, fd)]));
   const flagCount = (att, t) => t.parts.filter((p) => isFlagged(att, t, p)).length;
-  const partName = (t, p, ti) => `Aufgabe ${ti + 1}${p.label ? ' ' + p.label : ''}`;
+  const taskNo = (t, ti) => t.num || ti + 1;
+  const partName = (t, p, ti) => `Aufgabe ${taskNo(t, ti)}${p.label ? ' ' + p.label : ''}`;
 
   /** Liste der markierten und unvollständigen Teilaufgaben mit Sprunglinks. */
   function reviewHtml(att, inst) {
@@ -760,13 +814,13 @@
     const tabs = inst.tasks.map((x, i) => {
       const pr = progress(att, x);
       const fc = flagCount(att, x);
-      return `<button class="tab ${i === ti ? 'active' : ''}" data-act="tab" data-i="${i}">Aufgabe ${i + 1}${fc ? ` <span class="tabflag" title="${fc} markiert">⚑ ${fc}</span>` : ''}<small>${pr.done}/${pr.total} · ${x.points} P.</small></button>`;
+      return `<button class="tab ${i === ti ? 'active' : ''}" data-act="tab" data-i="${i}">Aufgabe ${taskNo(x, i)}${fc ? ` <span class="tabflag" title="${fc} markiert">⚑ ${fc}</span>` : ''}<small>${pr.done}/${pr.total} · ${x.points} P.</small></button>`;
     }).join('');
 
     app.innerHTML = `
       <div class="bar">
         <a href="${backLink(att)}" class="back">← Übersicht</a>
-        <div class="bar-title">${esc(inst.title)} <span class="badge">${att.mode === 'exam' ? 'Klausurmodus' : 'Übungsmodus'}</span></div>
+        <div class="bar-title">${esc(inst.title)} <span class="badge">${modeBadge(att)}</span></div>
         ${dl ? '<div class="timer" id="timer" aria-live="off"></div>' : ''}
         <button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>
       </div>
@@ -775,10 +829,10 @@
       ${inst.intro ? `<details class="scenario" ${ti === 0 ? 'open' : ''}><summary>Ausgangssituation</summary>${inst.intro}</details>` : ''}
       <h2 class="task-title">${esc(t.title)} <span class="muted">(${t.points} Punkte)</span></h2>
       ${t.intro ? `<div class="task-intro">${t.intro}</div>` : ''}
-      ${t.parts.map((p) => renderPart(att, t, p)).join('')}
+      ${renderParts(att, t, false)}
       <div class="pager">
-        ${ti > 0 ? `<button class="btn" data-act="tab" data-i="${ti - 1}">← Aufgabe ${ti}</button>` : '<span></span>'}
-        ${ti < inst.tasks.length - 1 ? `<button class="btn primary" data-act="tab" data-i="${ti + 1}">Aufgabe ${ti + 2} →</button>` : `<button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>`}
+        ${ti > 0 ? `<button class="btn" data-act="tab" data-i="${ti - 1}">← Aufgabe ${taskNo(inst.tasks[ti - 1], ti - 1)}</button>` : '<span></span>'}
+        ${ti < inst.tasks.length - 1 ? `<button class="btn primary" data-act="tab" data-i="${ti + 1}">Aufgabe ${taskNo(inst.tasks[ti + 1], ti + 1)} →</button>` : `<button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>`}
       </div>
       <p class="muted small center">Dezimalzahlen mit Komma oder Punkt eingeben, z. B. 44,53. Tausenderpunkte sind erlaubt, wenn ein Komma folgt (1.234,50). Antworten werden automatisch gespeichert.</p>`;
 
@@ -813,18 +867,39 @@
   function summaryHtml(att, inst) {
     const r = attemptResult(att, inst);
     const set = AP1.getSet(att.setId);
+    const graded = set && set.kind === 'exam' && !isReview(att);
     return `<div class="score-head">
         <div class="big">${pts(r.score)}<span> / ${r.max} Punkte</span></div>
         <div class="pct">${pts(r.percent)} %</div>
-        ${set && set.kind === 'exam' ? `<div class="grade">Note ${r.grade.note} <span>(${r.grade.text})</span></div>` : ''}
+        ${graded ? `<div class="grade">Note ${r.grade.note} <span>(${r.grade.text})</span></div>` : ''}
       </div>
+      ${isReview(att) ? '<p class="muted small">Fehler-Wiederholung: Es wurden nur die Teilaufgaben abgefragt, bei denen vorher Punkte gefehlt haben. Deshalb gibt es hier keine Note, und das Ergebnis zählt nicht in Bestwerte und Notenverlauf.</p>' : ''}
+      ${retryHtml(att, inst)}
       ${r.pending ? `<div class="notice warn">Noch <strong>${r.pending}</strong> Freitext-Antwort(en) ohne Selbstbewertung. Das Ergebnis ist vorläufig. Vergleichen Sie Ihre Antworten unten mit der Musterlösung und vergeben Sie die Punkte selbst.</div>` : ''}
       ${att.timeUp ? '<div class="notice">Die Bearbeitungszeit ist abgelaufen. Die Klausur wurde automatisch abgegeben.</div>' : ''}
       <div class="table-wrap"><table class="data"><thead><tr><th>Aufgabe</th><th>Punkte</th></tr></thead><tbody>
         ${r.tasks.map((x) => `<tr><td><a href="#task-${x.id}" data-act="jump" data-id="${x.id}">${esc(x.title)}</a></td><td>${pts(x.score)} / ${x.max}${x.pending ? ' <span class="badge warn">offen: ' + x.pending + '</span>' : ''}</td></tr>`).join('')}
       </tbody></table></div>
       ${flaggedSummary(att, inst)}
-      ${set && set.kind === 'exam' ? gradeTable(r) : ''}`;
+      ${graded ? gradeTable(r) : ''}`;
+  }
+
+  /** Kasten „Fehler wiederholen“ in der Auswertung. */
+  function retryHtml(att, inst) {
+    const { keys, pending } = wrongParts(att, inst);
+    const note = pending ? `<p class="muted small">${pending} Freitext-Antwort(en) sind noch nicht selbst bewertet und werden erst berücksichtigt, wenn Sie unten Punkte vergeben haben.</p>` : '';
+    if (!keys.length) {
+      return pending ? `<div class="retry">${note}</div>` : '<div class="retry retry-ok"><strong>✓ Keine Fehler zum Wiederholen</strong> – alle Teilaufgaben mit voller Punktzahl.</div>';
+    }
+    return `<div class="retry">
+      <div><strong>Fehler gezielt üben</strong><p class="muted small">Bei ${keys.length} ${keys.length === 1 ? 'Teilaufgabe' : 'Teilaufgaben'} fehlten Punkte. Üben Sie genau diese noch einmal – mit neuen Zahlen und Lösung nach jeder Teilaufgabe.</p>${note}</div>
+      <button class="btn primary" data-act="retry-wrong">Fehler wiederholen<small>${keys.length} ${keys.length === 1 ? 'Teilaufgabe' : 'Teilaufgaben'}</small></button>
+    </div>`;
+  }
+
+  function modeBadge(att) {
+    if (isReview(att)) return 'Fehler wiederholen';
+    return att.mode === 'exam' ? 'Klausurmodus' : 'Übungsmodus';
   }
 
   function flaggedSummary(att, inst) {
@@ -860,7 +935,7 @@
     app.innerHTML = `
       <div class="bar">
         <a href="${backLink(att)}" class="back">← Übersicht</a>
-        <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${att.mode === 'exam' ? 'Klausurmodus' : 'Übungsmodus'}</span></div>
+        <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${modeBadge(att)}</span></div>
         <button class="btn" data-act="start" data-set="${esc(att.setId)}" data-mode="${att.mode}">Neuer Durchgang</button>
       </div>
       <section id="summary" class="summary">${summaryHtml(att, inst)}</section>
@@ -868,7 +943,7 @@
       ${inst.tasks.map((t) => `
         <h2 class="task-title" id="task-${t.id}">${esc(t.title)} <span class="muted">(${t.points} Punkte)</span></h2>
         ${t.intro ? `<div class="task-intro">${t.intro}</div>` : ''}
-        ${t.parts.map((p) => renderPart(att, t, p, true)).join('')}`).join('')}`;
+        ${renderParts(att, t, true)}`).join('')}`;
   }
 
   // ------------------------------------------------------------ Ereignisse
@@ -962,6 +1037,11 @@
       p.userChoice.finally(() => renderHome());
       return;
     }
+    if (act === 'retry-wrong' && att) {
+      const { keys } = wrongParts(att, getInstance(att));
+      if (keys.length) newAttempt(att.setId, 'practice', { only: keys, from: att.id });
+      return;
+    }
     if (act === 'wipe') {
       showDialog({
         title: 'Alle Daten löschen?',
@@ -1001,7 +1081,7 @@
     }
     if (act === 'start-random') {
       const exams = AP1.sets.filter((s) => s.kind === 'exam');
-      const done = new Set(Object.values(data.attempts).filter((a) => a.finishedAt).map((a) => a.setId));
+      const done = new Set(Object.values(data.attempts).filter((a) => a.finishedAt && !isReview(a)).map((a) => a.setId));
       const open = exams.filter((s) => !done.has(s.id));
       const pool = open.length ? open : exams;
       startOrResume(pool[Math.floor(Math.random() * pool.length)].id, el.dataset.mode, true);
