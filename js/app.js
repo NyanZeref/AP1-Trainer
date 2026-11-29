@@ -33,6 +33,64 @@
     location.hash = '#/a/' + id;
   }
 
+  /** Neuester angefangene, noch fortsetzbare Durchgang zu Aufgabensatz und Modus (abgelaufene Klausuren zählen nicht). */
+  function resumable(setId, mode) {
+    return Object.values(data.attempts)
+      .filter((a) => a.setId === setId && a.mode === mode && !a.finishedAt)
+      .filter((a) => { const inst = getInstance(a); const dl = inst && deadline(a, inst); return inst && (!dl || Date.now() < dl); })
+      .sort((a, b) => b.startedAt - a.startedAt)[0] || null;
+  }
+
+  /** Startet einen Durchgang – oder fragt nach, ob ein angefangener fortgesetzt werden soll. */
+  function startOrResume(setId, mode, random) {
+    const old = resumable(setId, mode);
+    if (!old) { newAttempt(setId, mode); return; }
+    const set = AP1.getSet(setId);
+    const inst = getInstance(old);
+    let done = 0, total = 0;
+    inst.tasks.forEach((t) => { const p = progress(old, t); done += p.done; total += p.total; });
+    const dl = deadline(old, inst);
+    const rest = dl ? Math.max(0, Math.floor((dl - Date.now()) / 60000)) : null;
+    const modeName = mode === 'exam' ? (set.kind === 'exam' ? 'Klausur' : 'Test') : 'Übung';
+    showDialog({
+      title: `${modeName} fortsetzen?`,
+      body: `<p>${random ? `Zufällig ausgewählt wurde <strong>${esc(set.title)}</strong>. ` : ''}Sie haben ${random ? 'diese' : `<strong>${esc(set.title)}</strong>`} im ${mode === 'exam' ? (set.kind === 'exam' ? 'Klausurmodus' : 'Testmodus') : 'Übungsmodus'} bereits angefangen und können dort weitermachen.</p>
+        <ul class="dlg-facts">
+          <li>Begonnen: ${fmtDateTime(old.startedAt)}</li>
+          <li>Ausgefüllt: ${done} von ${total} Antwortfeldern</li>
+          ${rest !== null ? `<li>Verbleibende Zeit: <strong>${rest} Minuten</strong> – die Zeit läuft seit dem Start weiter.</li>` : ''}
+        </ul>`,
+      buttons: [
+        { label: 'Weitermachen', primary: true, run: () => { location.hash = '#/a/' + old.id; } },
+        { label: 'Neu beginnen', sub: 'angefangener Durchgang wird verworfen', run: () => { delete data.attempts[old.id]; instances.delete(old.id); save(); newAttempt(setId, mode); } },
+        { label: 'Abbrechen', ghost: true, run: () => {} },
+      ],
+    });
+  }
+
+  /** Einfacher modaler Dialog (ohne Browser-confirm). Esc oder Klick auf den Hintergrund schließt. */
+  function showDialog({ title, body, buttons }) {
+    const prev = document.activeElement;
+    const wrap = document.createElement('div');
+    wrap.className = 'dlg-backdrop';
+    wrap.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+      <h2 id="dlg-title">${title}</h2>${body}
+      <div class="dlg-actions">${buttons.map((b, i) => `<button class="btn ${b.primary ? 'primary' : ''} ${b.ghost ? 'ghost' : ''}" data-i="${i}">${b.label}${b.sub ? `<small>${b.sub}</small>` : ''}</button>`).join('')}</div>
+    </div>`;
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); if (prev && prev.focus) prev.focus(); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap) { close(); return; }
+      const btn = e.target.closest('button[data-i]');
+      if (!btn) return;
+      close();
+      buttons[Number(btn.dataset.i)].run();
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrap);
+    wrap.querySelector('button.primary, button').focus();
+  }
+
   const key = (t, p, fd) => t.id + '.' + p.id + '.' + fd.id;
   const pkey = (t, p) => t.id + '.' + p.id;
 
@@ -834,7 +892,7 @@
     const act = el.dataset.act;
     const att = currentAttempt();
 
-    if (act === 'start') { newAttempt(el.dataset.set, el.dataset.mode); return; }
+    if (act === 'start') { startOrResume(el.dataset.set, el.dataset.mode); return; }
     if (act === 'plan-edit' || act === 'plan-cancel') {
       data.settings = Object.assign({}, data.settings);
       if (act === 'plan-edit') data.settings.editDate = true; else delete data.settings.editDate;
@@ -874,7 +932,7 @@
       const done = new Set(Object.values(data.attempts).filter((a) => a.finishedAt).map((a) => a.setId));
       const open = exams.filter((s) => !done.has(s.id));
       const pool = open.length ? open : exams;
-      newAttempt(pool[Math.floor(Math.random() * pool.length)].id, el.dataset.mode);
+      startOrResume(pool[Math.floor(Math.random() * pool.length)].id, el.dataset.mode, true);
       return;
     }
     if (act === 'tab' && att) {
