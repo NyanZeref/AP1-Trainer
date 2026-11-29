@@ -26,6 +26,7 @@
           const html = [t.intro].concat(t.parts.map((p) => [p.prompt, p.figure, p.explanation].join(''))).join('');
           if (/\bundefined\b|\bNaN\b|Infinity/.test(html)) err(set, seed, t.id, 'Text enthält undefined/NaN/Infinity');
           t.parts.forEach((p) => {
+            if (AP1.topics && !AP1.topics.of(set.id, t.id, p.id)) err(set, seed, `${t.id}.${p.id}`, 'keinem Thema zugeordnet (js/core/topics.js)');
             const ids = new Set();
             p.fields.forEach((fd) => {
               fields++;
@@ -70,6 +71,12 @@
       }
       stats.push(`${set.id}: ${runs} Durchläufe, ${fields} Felder geprüft`);
     });
+
+    // Themen-Zuordnung
+    if (AP1.topics) {
+      AP1.topics.check().forEach((e) => errors.push(e));
+      stats.push(`Themen: ${AP1.topics.list.length} Themen, Zuordnung geprüft`);
+    }
 
     // Begriffs-Quiz
     if (AP1.quiz) {

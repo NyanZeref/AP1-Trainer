@@ -365,10 +365,17 @@
     return { best, running };
   }
 
-  function setRow(set) {
+  /** Thema eines Trainings, wenn es laut Analyse eine Schwachstelle ist. */
+  function weakTopicOf(setId, stats) {
+    const x = stats.find((st) => st.topic.trainings.includes(setId));
+    return x && x.rated && x.percent < 50 ? x : null;
+  }
+
+  function setRow(set, weak) {
     const { best, running } = setStatus(set);
     const exam = set.kind === 'exam';
     const info = [
+      weak ? `<span class="badge wrong" title="Ihre Prüfungs- und Trainingsergebnisse im Thema „${esc(weak.topic.label)}“ liegen bei ${Math.round(weak.percent)} %">Schwachstelle · ${Math.round(weak.percent)} %</span>` : '',
       best ? `Bestes Ergebnis: <strong>${pts(best.percent)} %</strong>${exam ? ` · Note ${best.grade.note}` : ''}` : '<span class="muted">noch nicht bearbeitet</span>',
       running ? `<a href="#/a/${running.id}" class="badge warn">angefangen – fortsetzen</a>` : '',
     ].filter(Boolean).join(' ');
@@ -508,6 +515,88 @@
   /** Wählt aus einer Liste stabil für den heutigen Tag (ändert sich nicht beim Neuladen). */
   const pickToday = (list, salt) => list[(todayKey() + salt) % list.length];
 
+  // ------------------------------------------------------------ Schwächenanalyse nach Themen
+  const TOPIC_RECENT = 25;   // je Thema zählen die letzten 25 Teilaufgaben (Fortschritt wird sichtbar)
+  const TOPIC_MIN = 3;       // erst ab 3 Teilaufgaben gibt es eine Einschätzung
+  const topicLevel = (pct) => (pct < 50 ? { cls: 'weak', label: 'Schwachstelle' } : pct < 75 ? { cls: 'mid', label: 'ausbaufähig' } : { cls: 'good', label: 'sicher' });
+
+  const hasAnswer = (att, t, p) => p.fields.some((fd) => {
+    const v = att.answers[key(t, p, fd)];
+    return Array.isArray(v) ? v.length > 0 : v != null && String(v).trim() !== '';
+  });
+
+  /**
+   * Ergebnis je Thema aus allen abgeschlossenen Durchgängen (Prüfungen, Trainings, Wiederholungen).
+   * Im Klausurmodus zählen leere Teilaufgaben mit 0 Punkten, beim Üben werden sie übersprungen.
+   * Freitext ohne Selbstbewertung zählt nicht.
+   */
+  function topicStats() {
+    const per = {};
+    Object.values(data.attempts).filter((a) => a.finishedAt).sort((a, b) => b.finishedAt - a.finishedAt).forEach((att) => {
+      const inst = AP1.getSet(att.setId) && getInstance(att);
+      if (!inst) return;
+      inst.tasks.forEach((t) => t.parts.forEach((p) => {
+        if (p.contextOnly) return;
+        const topic = AP1.topics.of(att.setId, t.id, p.id);
+        if (!topic) return;
+        const r = partResult(att, t, p);
+        if (r.pending || !r.max) return;
+        if (att.mode !== 'exam' && !hasAnswer(att, t, p)) return;
+        (per[topic] = per[topic] || []).push(r);
+      }));
+    });
+    return AP1.topics.list.map((topic) => {
+      const all = per[topic.id] || [];
+      const recent = all.slice(0, TOPIC_RECENT);
+      const score = recent.reduce((s, r) => s + r.score, 0), max = recent.reduce((s, r) => s + r.max, 0);
+      return { topic, n: all.length, percent: max ? (score / max) * 100 : null, rated: all.length >= TOPIC_MIN && max > 0 };
+    });
+  }
+
+  /** Schwächstes Training laut Themenanalyse (nur bei Thema unter 75 %). */
+  function weakTrainingPick(stats) {
+    const weak = stats.filter((x) => x.rated && x.percent < 75 && x.topic.trainings.length).sort((a, b) => a.percent - b.percent)[0];
+    if (!weak) return null;
+    const set = weak.topic.trainings.map((id) => AP1.getSet(id)).filter(Boolean)
+      .sort((a, b) => (bestPercent(a.id) == null ? -1 : bestPercent(a.id)) - (bestPercent(b.id) == null ? -1 : bestPercent(b.id)))[0];
+    return set ? { set, stat: weak } : null;
+  }
+
+  function topicActions(topic, primary) {
+    const cls = primary ? 'btn small primary' : 'btn small';
+    if (topic.trainings.length) {
+      return topic.trainings.map((id) => AP1.getSet(id)).filter(Boolean).map((set) =>
+        `<button class="${cls}" data-act="start" data-set="${esc(set.id)}" data-mode="practice">${topic.trainings.length > 1 ? esc(set.title.replace('Training: ', '').replace(' & Übertragung', '')) : 'Training starten'}</button>`).join('');
+    }
+    return `<button class="${cls}" data-act="quiz-topic" data-cats="${esc(topic.quiz.join(','))}" title="Begriffs-Quiz mit passenden Themen starten">Begriffe üben</button>`;
+  }
+
+  function topicsHtml() {
+    const stats = topicStats();
+    const head = '<h2>Stärken & Schwächen nach Themen</h2>';
+    if (!stats.some((x) => x.n)) {
+      return `${head}<p class="muted">Sobald Sie eine Prüfung oder ein Training abgeschlossen haben, sehen Sie hier, welche Themen Ihnen liegen und wo Sie noch üben sollten.</p>`;
+    }
+    const rated = stats.filter((x) => x.rated).sort((a, b) => a.percent - b.percent);
+    const few = stats.filter((x) => x.n && !x.rated);
+    const none = stats.filter((x) => !x.n);
+    const row = (x) => {
+      const lvl = topicLevel(x.percent);
+      const p = Math.round(x.percent);
+      return `<div class="topic-row lvl-${lvl.cls}">
+        <div class="topic-name">${esc(x.topic.label)}<small>${x.n > TOPIC_RECENT ? `letzte ${TOPIC_RECENT} von ${x.n}` : x.n} Teilaufgaben</small></div>
+        <div class="topic-bar" role="img" aria-label="${p} Prozent"><span style="width:${Math.max(p, 1)}%"></span></div>
+        <div class="topic-pct"><strong>${p} %</strong><small>${lvl.label}</small></div>
+        <div class="topic-act">${topicActions(x.topic, lvl.cls === 'weak')}</div>
+      </div>`;
+    };
+    return `${head}
+      <p class="tabintro small">Ausgewertet werden alle abgeschlossenen Prüfungen, Trainings und Wiederholungen – je Thema die letzten ${TOPIC_RECENT} Teilaufgaben, damit Fortschritte sichtbar werden. Unter 50 % gilt ein Thema als Schwachstelle, ab 75 % als sicher.</p>
+      ${rated.length ? `<div class="topics">${rated.map(row).join('')}</div>` : ''}
+      ${few.length ? `<p class="small muted">Noch zu wenig Aufgaben für eine Einschätzung: ${few.map((x) => `${esc(x.topic.label)} (${x.n})`).join(', ')}</p>` : ''}
+      ${none.length ? `<p class="small muted">Noch nicht bearbeitet: ${none.map((x) => esc(x.topic.label)).join(', ')}</p>` : ''}`;
+  }
+
   function planItems(days) {
     const today = startOfDay(Date.now());
     const atts = Object.values(data.attempts).filter((a) => a.finishedAt && !isReview(a));
@@ -524,8 +613,10 @@
     const exam = notDone.length ? pickToday(notDone, 0)
       : exams.slice().sort((a, b) => bestPercent(a.id, 'exam') - bestPercent(b.id, 'exam'))[0];
     // Training: zuerst nie gemachte, sonst das schwächste
+    // – es sei denn, die Themenanalyse zeigt eine Schwachstelle: dann das passende Training
+    const weakPick = weakTrainingPick(topicStats());
     const trNotDone = trainings.filter((s) => bestPercent(s.id) === null);
-    const training = trNotDone.length ? pickToday(trNotDone, 3)
+    const training = weakPick ? weakPick.set : trNotDone.length ? pickToday(trNotDone, 3)
       : trainings.slice().sort((a, b) => bestPercent(a.id) - bestPercent(b.id))[0];
 
     const items = [];
@@ -540,7 +631,8 @@
       if (trainingToday) {
         items.push({ done: true, text: `Themen-Training abgeschlossen: ${esc(AP1.getSet(trainingToday.setId).title.replace('Training: ', ''))}` });
       } else {
-        const why = bestPercent(training.id) === null ? 'noch nicht bearbeitet' : `bisher bestes Ergebnis ${pts(bestPercent(training.id))} %`;
+        const why = weakPick ? `Thema „${esc(weakPick.stat.topic.label)}“ liegt bei ${Math.round(weakPick.stat.percent)} %`
+          : bestPercent(training.id) === null ? 'noch nicht bearbeitet' : `bisher bestes Ergebnis ${pts(bestPercent(training.id))} %`;
         items.push({ done: false, text: `Themen-Training: <strong>${esc(training.title.replace('Training: ', ''))}</strong> <span class="muted small">(${why})</span>`, action: `<button class="btn small" data-act="start" data-set="${esc(training.id)}" data-mode="practice">Üben</button>` });
       }
     }
@@ -740,14 +832,15 @@
               <button class="btn primary" data-act="start-random" data-mode="exam">Klausur<small>90 Min.</small></button>
               <button class="btn" data-act="start-random" data-mode="practice">Üben<small>mit Feedback</small></button>
             </div></article>
-          ${AP1.sets.filter((s) => s.kind === 'exam').map(setRow).join('')}</div>`;
+          ${AP1.sets.filter((s) => s.kind === 'exam').map((set) => setRow(set)).join('')}</div>`;
       return;
     }
     if (tab === '#/training') {
+      const stats = topicStats();
       app.innerHTML = `${AP1.nav(tab)}${notices}
         <p class="tabintro">Gezieltes Training einzelner Themen. Jede Runde erzeugt neue Aufgaben.</p>
         <p class="groupentry"><button class="linkbtn" data-act="group-new">👥 Gemeinsames Training für eine Gruppe erstellen</button></p>
-        <div class="setlist">${AP1.sets.filter((s) => s.kind !== 'exam').map(setRow).join('')}</div>`;
+        <div class="setlist">${AP1.sets.filter((s) => s.kind !== 'exam').map((set) => setRow(set, weakTopicOf(set.id, stats))).join('')}</div>`;
       return;
     }
 
@@ -782,6 +875,7 @@
         <p class="tabintro">Begriffs-Quiz: <strong>${known} von ${AP1.quizTerms.length}</strong> Abkürzungen sicher gelernt.</p>
         ${planSettingHtml()}
         ${gradeHistoryHtml()}
+        ${topicsHtml()}
         <h2>Meine Durchgänge</h2>
         ${atts.length ? `<div class="table-wrap"><table class="data list"><thead><tr><th>Aufgabensatz</th><th>Modus</th><th>Gestartet</th><th>Status</th><th>Punkte</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Noch keine Durchgänge.</p>'}
         <div class="row-actions">
@@ -1175,6 +1269,13 @@
       installPrompt = null;
       p.prompt();
       p.userChoice.finally(() => renderHome());
+      return;
+    }
+    if (act === 'quiz-topic') {
+      const cats = el.dataset.cats.split(',');
+      data.quizSettings = Object.assign({ focus: 'all', mode: 'mc', n: 20 }, data.quizSettings, { cats });
+      save();
+      location.hash = '#/quiz';
       return;
     }
     if (act === 'group-new') { groupDialog(); return; }
