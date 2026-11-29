@@ -262,6 +262,13 @@ pre.sql { background: var(--surface-2); padding: .6rem .9rem; border-radius: 8px
 table.grade-table { max-width: 520px; }
 table.grade-table tr.mine td { background: var(--accent); color: var(--accent-text); }
 
+/* App & Offline */
+.netbadge { display: none; margin-left: .5rem; vertical-align: middle; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--part); background: var(--part-bg); border-radius: 999px; padding: .15rem .55rem; }
+body.is-offline .netbadge { display: inline-block; }
+.appbox { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 16px; }
+.appbox p { margin: .6rem 0; }
+.okline { color: var(--ok); font-weight: 600; }
+
 /* Countdown & Lernplan */
 .plan { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 1.25rem; }
 .plan-setup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }

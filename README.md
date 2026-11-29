@@ -15,6 +15,9 @@ Der Fortschritt bleibt im `localStorage` des jeweiligen Browsers. Es werden kein
 
 ```
 index.html                 Einstieg, lädt alle Skripte
+manifest.webmanifest       App-Manifest (Name, Farben, Icons) für die Installation als App
+sw.js                      Service Worker: Offline-Nutzung (Netzwerk zuerst, sonst Cache)
+icons/                     App-Icons und Favicon
 css/style.css              Design (hell/dunkel, mobil)
 js/core/util.js            Zufall mit Startwert, Formatierung
 js/core/net.js             IPv4/Subnetting, MAC, IPv6 (EUI-64)
@@ -62,6 +65,14 @@ Feldtypen (`AP1.f.*`):
 | `free(id, label, punkte, musterloesungHtml)` | Freitext | Selbstbewertung |
 
 Die Summe der Feldpunkte einer Aufgabe muss `points` ergeben. Der Selbsttest prüft das.
+
+## App & Offline
+
+- Auf der Website (https) registriert `js/app.js` den Service Worker `sw.js`. Beim ersten Besuch werden alle Dateien gespeichert;
+  danach funktioniert die App auch ohne Internet. Beim direkten Öffnen der Datei (file://) gibt es keine Offline-Funktion.
+- Mit Internet wird immer die aktuelle Version geladen (Netzwerk zuerst). Neue Aufgabensätze, die in `index.html` eingetragen sind,
+  werden automatisch mit gespeichert – an `sw.js` muss dafür nichts geändert werden.
+- Icons neu erzeugen: Hintergrund `#1f5fbf`, Größen 192, 512, 512 (maskable), 180 (Apple), 32 (Favicon).
 
 ## Begriffs-Quiz
 

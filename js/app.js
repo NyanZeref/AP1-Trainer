@@ -111,7 +111,7 @@
   /** Kopfbereich mit Reitern – wird auch vom Quiz verwendet. */
   AP1.nav = function (active) {
     return `<header class="topnav">
-      <a class="brand" href="#/">AP1-Trainer</a>
+      <a class="brand" href="#/">AP1-Trainer<span class="netbadge" title="Keine Internetverbindung – die App läuft aus dem Offline-Speicher">offline</span></a>
       <nav class="maintabs">${TABS.map(([href, label]) => `<a href="${href}" class="${href === active ? 'active' : ''}">${label}</a>`).join('')}</nav>
     </header>`;
   };
@@ -149,6 +149,51 @@
         <button class="btn primary" data-act="start" data-set="${esc(set.id)}" data-mode="exam">${exam ? 'Klausur' : 'Test'}<small>${set.durationMin ? set.durationMin + ' Min.' : 'ohne Zeitlimit'}</small></button>
         <button class="btn" data-act="start" data-set="${esc(set.id)}" data-mode="practice">Üben<small>mit Feedback</small></button>
       </div></article>`;
+  }
+
+  // ------------------------------------------------------------ App-Installation & Offline
+  let installPrompt = null;
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const swSupported = () => 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
+
+  function appSectionHtml() {
+    let status;
+    if (!swSupported()) status = '<span class="muted">Die Offline-Nutzung ist nur auf der Website verfügbar, nicht beim direkten Öffnen der Datei.</span>';
+    else if (navigator.serviceWorker.controller) status = '<span class="okline">✓ Offline verfügbar – alle Prüfungen, Trainings und das Quiz funktionieren auch ohne Internet.</span>';
+    else status = '<span class="muted">Wird für die Offline-Nutzung vorbereitet … (nach dem nächsten Neuladen bereit)</span>';
+
+    let install;
+    if (isStandalone()) install = '<p class="okline">✓ Sie nutzen den AP1-Trainer gerade als installierte App.</p>';
+    else if (installPrompt) install = '<p><button class="btn primary" data-act="install">📲 Als App installieren</button></p>';
+    else if (isIOS()) install = '<p class="small">Auf dem iPhone/iPad: In Safari unten auf <strong>Teilen</strong> <span aria-hidden="true">⬆︎</span> tippen und <strong>„Zum Home-Bildschirm“</strong> wählen.</p>';
+    else install = '<p class="small">Installieren: In Chrome oder Edge oben in der Adressleiste auf das Installieren-Symbol klicken, auf dem Android-Handy im Browsermenü <strong>„App installieren“</strong> bzw. <strong>„Zum Startbildschirm hinzufügen“</strong> wählen.</p>';
+
+    return `<h2>App & Offline-Nutzung</h2>
+      <div class="appbox">
+        <p>${status}</p>
+        ${install}
+        <p class="muted small">Die installierte App startet ohne Browserleiste und mit eigenem Symbol. Updates kommen automatisch, sobald Sie online sind.${isIOS() ? ' Hinweis für iPhone/iPad: Die App vom Home-Bildschirm hat einen eigenen Speicher – Fortschritt aus Safari bei Bedarf über Exportieren/Importieren übertragen.' : ''}</p>
+      </div>`;
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    if (location.hash === '#/verlauf') renderHome();
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    flash = 'Der AP1-Trainer wurde als App installiert.';
+    if (location.hash === '#/verlauf') renderHome();
+  });
+  const updateNet = () => document.body.classList.toggle('is-offline', !navigator.onLine);
+  window.addEventListener('online', updateNet);
+  window.addEventListener('offline', updateNet);
+  updateNet();
+  if (swSupported()) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (location.hash === '#/verlauf') renderHome(); });
   }
 
   // ------------------------------------------------------------ Countdown & Lernplan
@@ -459,6 +504,7 @@
           <label class="btn small">Fortschritt importieren<input type="file" accept="application/json,.json" data-act="import" hidden></label>
         </div>
         <p class="muted small">Ihr Fortschritt wird nur in diesem Browser auf diesem Gerät gespeichert. Es werden keine Daten an einen Server übertragen. Wenn Sie die Browserdaten löschen, ist der Fortschritt weg. Mit „Exportieren“ sichern Sie ihn als Datei.</p>
+        ${appSectionHtml()}
       </section>`;
     bindGradeChart();
   }
@@ -794,6 +840,13 @@
       if (act === 'plan-edit') data.settings.editDate = true; else delete data.settings.editDate;
       save(); renderHome();
       if (act === 'plan-edit') { const inp = app.querySelector('[data-act=examdate]'); if (inp) inp.focus(); }
+      return;
+    }
+    if (act === 'install' && installPrompt) {
+      const p = installPrompt;
+      installPrompt = null;
+      p.prompt();
+      p.userChoice.finally(() => renderHome());
       return;
     }
     if (act === 'plan-skip' || act === 'plan-never') {
