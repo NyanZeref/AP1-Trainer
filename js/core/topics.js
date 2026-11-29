@@ -23,10 +23,10 @@
     { id: 'projekt', label: 'Projektmanagement & Netzplan', trainings: ['training-netzplan'], quiz: ['biz'] },
     { id: 'db', label: 'Datenbanken & SQL', trainings: ['training-sql'], quiz: ['db'] },
     { id: 'prog', label: 'Programmierung & Modellierung', trainings: ['training-programm'], quiz: ['sw'] },
-    { id: 'hw', label: 'Hardware & Schnittstellen', trainings: [], quiz: ['hw'] },
+    { id: 'hw', label: 'Hardware & Schnittstellen', trainings: ['training-hardware'], quiz: ['hw'] },
     { id: 'sw', label: 'Software, Betriebssysteme & Cloud', trainings: [], quiz: ['sw'] },
-    { id: 'sec', label: 'IT-Sicherheit', trainings: [], quiz: ['sec'] },
-    { id: 'recht', label: 'Datenschutz & Recht', trainings: [], quiz: ['law'] },
+    { id: 'sec', label: 'IT-Sicherheit', trainings: ['training-sicherheit'], quiz: ['sec'] },
+    { id: 'recht', label: 'Datenschutz & Recht', trainings: ['training-recht'], quiz: ['law'] },
     { id: 'wirt', label: 'Kunden, Arbeitsplatz & Wirtschaft', trainings: [], quiz: ['biz'] },
   ];
 
