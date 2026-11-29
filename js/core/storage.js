@@ -60,6 +60,9 @@
       }
     }
     if (parsed.quizSettings && !data.quizSettings) data.quizSettings = parsed.quizSettings;
+    if (parsed.settings && parsed.settings.examDate && !(data.settings && data.settings.examDate)) {
+      data.settings = Object.assign({}, data.settings, { examDate: parsed.settings.examDate });
+    }
     return { attempts, terms };
   }
 

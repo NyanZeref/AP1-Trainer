@@ -151,6 +151,114 @@
       </div></article>`;
   }
 
+  // ------------------------------------------------------------ Countdown & Lernplan
+  const DAY = 864e5;
+  const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+  const todayKey = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+  function isoToday() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function daysLeft(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return Math.round((new Date(y, m - 1, d).getTime() - startOfDay(Date.now())) / DAY);
+  }
+
+  /** Bestes Ergebnis (Prozent) je Aufgabensatz über abgeschlossene Durchgänge, optional nur ein Modus. */
+  function bestPercent(setId, mode) {
+    let best = null;
+    Object.values(data.attempts).forEach((a) => {
+      if (a.setId !== setId || !a.finishedAt || (mode && a.mode !== mode)) return;
+      const inst = getInstance(a);
+      if (!inst) return;
+      const p = attemptResult(a, inst).percent;
+      if (best === null || p > best) best = p;
+    });
+    return best;
+  }
+
+  /** Wählt aus einer Liste stabil für den heutigen Tag (ändert sich nicht beim Neuladen). */
+  const pickToday = (list, salt) => list[(todayKey() + salt) % list.length];
+
+  function planItems(days) {
+    const today = startOfDay(Date.now());
+    const atts = Object.values(data.attempts).filter((a) => a.finishedAt);
+    const exams = AP1.sets.filter((s) => s.kind === 'exam');
+    const trainings = AP1.sets.filter((s) => s.kind !== 'exam');
+    const kindOf = (a) => (AP1.getSet(a.setId) || {}).kind;
+    const examToday = atts.find((a) => a.mode === 'exam' && kindOf(a) === 'exam' && a.finishedAt >= today);
+    const lastExam = Math.max(0, ...atts.filter((a) => a.mode === 'exam' && kindOf(a) === 'exam').map((a) => a.finishedAt));
+    const trainingToday = atts.find((a) => kindOf(a) === 'training' && a.finishedAt >= today);
+    const quizToday = Object.values(data.quiz || {}).filter((q) => q.last >= today).length;
+
+    // Prüfung: zuerst noch nie im Klausurmodus abgeschlossene, sonst die schwächste
+    const notDone = exams.filter((s) => bestPercent(s.id, 'exam') === null);
+    const exam = notDone.length ? pickToday(notDone, 0)
+      : exams.slice().sort((a, b) => bestPercent(a.id, 'exam') - bestPercent(b.id, 'exam'))[0];
+    // Training: zuerst nie gemachte, sonst das schwächste
+    const trNotDone = trainings.filter((s) => bestPercent(s.id) === null);
+    const training = trNotDone.length ? pickToday(trNotDone, 3)
+      : trainings.slice().sort((a, b) => bestPercent(a.id) - bestPercent(b.id))[0];
+
+    const items = [];
+    const examDue = days <= 14 ? true : days <= 42 ? (today - lastExam) >= 3 * DAY : (today - lastExam) >= 7 * DAY;
+    if (examToday) {
+      items.push({ done: true, text: `Klausur abgegeben: ${esc(AP1.getSet(examToday.setId).title)}`, action: `<a class="btn small" href="#/r/${examToday.id}">Auswertung</a>` });
+    } else if (examDue) {
+      const why = bestPercent(exam.id, 'exam') === null ? 'noch nicht im Klausurmodus bearbeitet' : `bisher bestes Ergebnis ${pts(bestPercent(exam.id, 'exam'))} %`;
+      items.push({ done: false, text: `Eine Klausur unter Prüfungsbedingungen: <strong>${esc(exam.title)}</strong> <span class="muted small">(${why})</span>`, action: `<button class="btn small primary" data-act="start" data-set="${esc(exam.id)}" data-mode="exam">Klausur starten</button>` });
+    }
+    if (days > 14 || !examDue || examToday) {
+      if (trainingToday) {
+        items.push({ done: true, text: `Themen-Training abgeschlossen: ${esc(AP1.getSet(trainingToday.setId).title.replace('Training: ', ''))}` });
+      } else {
+        const why = bestPercent(training.id) === null ? 'noch nicht bearbeitet' : `bisher bestes Ergebnis ${pts(bestPercent(training.id))} %`;
+        items.push({ done: false, text: `Themen-Training: <strong>${esc(training.title.replace('Training: ', ''))}</strong> <span class="muted small">(${why})</span>`, action: `<button class="btn small" data-act="start" data-set="${esc(training.id)}" data-mode="practice">Üben</button>` });
+      }
+    }
+    const goal = days <= 14 ? 30 : 20;
+    const weak = days <= 14 ? ' – vor allem schwache Begriffe' : '';
+    items.push({ done: quizToday >= goal, text: `${goal} Abkürzungen im Begriffs-Quiz üben${weak} <span class="muted small">(heute: ${Math.min(quizToday, goal)} / ${goal})</span>`, action: quizToday >= goal ? '' : '<a class="btn small" href="#/quiz">Zum Quiz</a>' });
+    return items;
+  }
+
+  function planHtml() {
+    const iso = data.settings && data.settings.examDate;
+    if (!iso || (data.settings && data.settings.editDate)) {
+      return `<section class="plan plan-setup">
+        <div><strong>📅 Wann ist Ihre AP1?</strong><p class="muted small">Tragen Sie Ihren Prüfungstermin ein. Dann sehen Sie hier die verbleibenden Tage und jeden Tag einen passenden Lernplan.</p></div>
+        <div class="plan-form"><input type="date" data-act="examdate" min="${isoToday()}" value="${iso || ''}" aria-label="Prüfungstermin">
+        ${iso ? '<button class="btn small ghost" data-act="plan-cancel">Abbrechen</button>' : ''}</div>
+      </section>`;
+    }
+    const days = daysLeft(iso);
+    const [y, m, d] = iso.split('-').map(Number);
+    const dateText = new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const actions = `<button class="btn small ghost" data-act="plan-edit">Datum ändern</button><button class="btn small ghost" data-act="plan-clear">Entfernen</button>`;
+    if (days < 0) {
+      return `<section class="plan"><div class="plan-head"><div><strong>Ihre Prüfung am ${dateText} ist vorbei.</strong><p class="muted small">Wir hoffen, es lief gut! Tragen Sie einen neuen Termin ein, falls noch eine Prüfung ansteht.</p></div><div class="plan-actions">${actions}</div></div></section>`;
+    }
+    if (days === 0) {
+      return `<section class="plan plan-today"><div class="plan-head"><div><strong>🍀 Heute ist Prüfungstag – viel Erfolg!</strong><p class="muted small">Nicht mehr lernen, sondern ausgeruht in die Prüfung gehen. Taschenrechner, Ausweis und Stifte nicht vergessen.</p></div><div class="plan-actions">${actions}</div></div></section>`;
+    }
+    const phase = days <= 14 ? 'Endspurt' : days <= 42 ? 'Prüfungstraining' : 'Grundlagen';
+    const examsDone = AP1.sets.filter((s) => s.kind === 'exam' && bestPercent(s.id, 'exam') !== null).length;
+    const examCount = AP1.sets.filter((s) => s.kind === 'exam').length;
+    const items = planItems(days);
+    const done = items.filter((i) => i.done).length;
+    return `<section class="plan">
+      <div class="plan-head">
+        <div class="plan-count"><strong>${days}</strong><span>${days === 1 ? 'Tag' : 'Tage'} bis zur AP1</span></div>
+        <div class="plan-meta"><span class="muted small">${dateText}</span>
+          <span class="small">Phase: <strong>${phase}</strong> · ${examsDone} von ${examCount} Prüfungen im Klausurmodus geschafft</span></div>
+        <div class="plan-actions">${actions}</div>
+      </div>
+      <h3 class="plan-title">Ihr Lernplan für heute <span class="muted small">(${done} von ${items.length} erledigt)</span></h3>
+      <ul class="plan-list">${items.map((i) => `<li class="${i.done ? 'done' : ''}"><span class="plan-check" aria-hidden="true">${i.done ? '✓' : ''}</span><span class="plan-text">${i.text}</span>${i.action ? `<span class="plan-act">${i.action}</span>` : ''}</li>`).join('')}</ul>
+      ${done === items.length ? '<p class="plan-done">🎉 Alles für heute erledigt. Gut gemacht!</p>' : ''}
+    </section>`;
+  }
+
   // ------------------------------------------------------------ Notenverlauf
   /** Abgeschlossene Klausuren (Klausurmodus, Prüfungen) in zeitlicher Reihenfolge. */
   function examHistory() {
@@ -276,6 +384,7 @@
 
     if (tab === '#/') {
       app.innerHTML = `${AP1.nav(tab)}${notices}
+        ${planHtml()}
         <p class="tabintro">Prüfungssimulationen nach Themen und Aufbau früherer AP1-Prüfungen. Jeder Durchgang erzeugt neue Zahlenwerte. <strong>Klausur</strong>: 90 Minuten, Auswertung mit Note am Ende. <strong>Üben</strong>: ohne Zeitlimit, Lösung nach jeder Teilaufgabe.</p>
         <div class="setlist">
           <article class="setrow setrow-random">
@@ -612,6 +721,14 @@
 
   app.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.dataset.act === 'examdate') {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) {
+        data.settings = Object.assign({}, data.settings, { examDate: el.value });
+        delete data.settings.editDate;
+        save(); renderHome();
+      }
+      return;
+    }
     if (el.dataset.act === 'import' && el.files && el.files[0]) {
       el.files[0].text().then((txt) => {
         try {
@@ -652,6 +769,22 @@
     const att = currentAttempt();
 
     if (act === 'start') { newAttempt(el.dataset.set, el.dataset.mode); return; }
+    if (act === 'plan-edit' || act === 'plan-cancel') {
+      data.settings = Object.assign({}, data.settings);
+      if (act === 'plan-edit') data.settings.editDate = true; else delete data.settings.editDate;
+      save(); renderHome();
+      if (act === 'plan-edit') { const inp = app.querySelector('[data-act=examdate]'); if (inp) inp.focus(); }
+      return;
+    }
+    if (act === 'plan-clear') {
+      if (el.dataset.confirm) {
+        if (data.settings) { delete data.settings.examDate; delete data.settings.editDate; }
+        save(); renderHome();
+      } else {
+        el.dataset.confirm = '1'; el.textContent = 'Wirklich entfernen?'; el.classList.add('danger');
+      }
+      return;
+    }
     if (act === 'start-random') {
       const exams = AP1.sets.filter((s) => s.kind === 'exam');
       const done = new Set(Object.values(data.attempts).filter((a) => a.finishedAt).map((a) => a.setId));

@@ -262,6 +262,29 @@ pre.sql { background: var(--surface-2); padding: .6rem .9rem; border-radius: 8px
 table.grade-table { max-width: 520px; }
 table.grade-table tr.mine td { background: var(--accent); color: var(--accent-text); }
 
+/* Countdown & Lernplan */
+.plan { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 1.25rem; }
+.plan-setup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.plan-setup p { margin: .2rem 0 0; }
+.plan-form { display: flex; gap: 8px; align-items: center; }
+.plan-form input[type=date] { width: auto; }
+.plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.plan-head p { margin: .2rem 0 0; }
+.plan-count { display: flex; align-items: baseline; gap: 8px; }
+.plan-count strong { font-size: 2.4rem; line-height: 1; color: var(--accent); }
+.plan-meta { display: flex; flex-direction: column; flex: 1 1 220px; }
+.plan-actions { display: flex; gap: 6px; margin-left: auto; }
+.plan-title { font-size: 1rem; margin: 1rem 0 .5rem; }
+.plan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.plan-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--surface-2); border-radius: 8px; padding: .5rem .7rem; }
+.plan-check { flex: none; width: 1.35rem; height: 1.35rem; border: 2px solid var(--border); border-radius: 50%; display: inline-grid; place-items: center; font-size: .8rem; font-weight: 800; }
+.plan-list li.done .plan-check { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.plan-list li.done .plan-text { color: var(--muted); }
+.plan-text { flex: 1 1 240px; }
+.plan-act { margin-left: auto; }
+.plan-done { margin: .6rem 0 0; font-weight: 600; color: var(--ok); }
+.plan-today { border-left-color: var(--ok); }
+
 /* Notenverlauf */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin-bottom: 12px; }
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
