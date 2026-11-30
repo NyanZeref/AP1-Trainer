@@ -626,6 +626,7 @@
     app.innerHTML = `${AP1.nav('')}
       <article class="info">
         <h1>Über den AP1-Trainer & Datenschutz</h1>
+        <div class="info-unofficial"><strong>Inoffizielles Lernprojekt.</strong> Der AP1-Trainer ist ein privates, kostenloses Projekt von Azubis für Azubis. Er ist <strong>kein Angebot der IHK</strong> und steht mit ihr, der ZPA oder Prüfungsausschüssen in keiner Verbindung. Alle Aufgaben sind eigene Übungsvarianten – ohne Gewähr für ihre Richtigkeit.</div>
 
         <h2>Was ist der AP1-Trainer?</h2>
         <p>Eine kostenlose Lernhilfe zur Vorbereitung auf Teil 1 der Abschlussprüfung in den IT-Berufen. Sie bietet Prüfungssimulationen mit Klausur- und Übungsmodus, Themen-Trainings und ein Begriffs-Quiz. Die Rechenaufgaben werden bei jedem Durchgang mit neuen Zahlen erzeugt.</p>
@@ -656,9 +657,13 @@
         <p>Der AP1-Trainer ist ein privates Lernangebot und steht in <strong>keiner Verbindung zur IHK, zur ZPA oder zu Prüfungsausschüssen</strong>. Es handelt sich nicht um offizielle Prüfungsaufgaben.</p>
 
         <h2>Keine Gewähr</h2>
-        <p>Die Inhalte wurden sorgfältig erstellt und automatisch geprüft. Trotzdem können Fehler vorkommen. Die Ergebnisse und Noten sind eine Orientierung und keine Prognose für die echte Prüfung. Wenn Ihnen ein Fehler auffällt, melden Sie ihn bitte der Person, von der Sie den Link zu dieser Seite erhalten haben.</p>
+        <p>Die Inhalte wurden sorgfältig erstellt und automatisch geprüft. Trotzdem können Fehler vorkommen. Die Ergebnisse und Noten sind eine Orientierung und keine Prognose für die echte Prüfung. Wenn Ihnen ein Fehler auffällt, freuen wir uns über eine Meldung (siehe unten).</p>
 
-        <p class="muted small">Stand dieser Hinweise: 29.11.2026</p>
+        <h2>Fehler melden & Feedback</h2>
+        <p>Unter jeder gelösten Teilaufgabe steht der Link <strong>„Fehler in dieser Teilaufgabe melden“</strong>. Er öffnet auf GitHub eine vorausgefüllte Meldung mit Aufgabe und Variante, damit sich der Fehler genau nachstellen lässt. Ihre Antworten und persönliche Daten werden dabei <strong>nicht</strong> übernommen, und es wird nichts automatisch gesendet – Sie sehen die Meldung vorher und schicken sie selbst ab.</p>
+        <p>Für Meldungen ist ein kostenloses GitHub-Konto nötig; dort gelten die Datenschutzbestimmungen von GitHub. Allgemeines Feedback und Ideen sind ebenfalls willkommen: <a href="https://github.com/NyanZeref/AP1-Trainer/issues" target="_blank" rel="noopener">github.com/NyanZeref/AP1-Trainer/issues</a></p>
+
+        <p class="muted small">Stand dieser Hinweise: 30.11.2026</p>
         <p><a class="btn" href="#/">← Zurück zur Übersicht</a></p>
       </article>`;
   }
@@ -1218,7 +1223,33 @@
       <div class="fields">${p.fields.map((fd) => renderField(att, t, p, fd, checked)).join('')}</div>
       ${!checked && att.mode === 'practice' ? `<div class="part-actions"><button class="btn primary" data-act="check" data-t="${t.id}" data-p="${p.id}">Antwort prüfen</button></div>` : ''}
       ${checked && p.explanation ? `<div class="explain"><div class="sol-head">Lösungsweg</div>${p.explanation}</div>` : ''}
+      ${checked ? `<p class="report"><a href="${esc(reportUrl(att, t, p))}" target="_blank" rel="noopener" title="Öffnet GitHub mit einer vorausgefüllten Fehlermeldung (GitHub-Konto nötig)">⚠ Fehler in dieser Teilaufgabe melden</a></p>` : ''}
     </section>`;
+  }
+
+  /**
+   * Vorausgefüllte Fehlermeldung auf GitHub. Enthält nur, was zum Nachstellen nötig ist
+   * (Aufgabensatz, Aufgabe, Teilaufgabe, Variante) – keine Antworten, keine persönlichen Daten.
+   */
+  const ISSUES_URL = 'https://github.com/NyanZeref/AP1-Trainer/issues';
+  function reportUrl(att, t, p) {
+    const set = AP1.getSet(att.setId) || { title: att.setId };
+    const title = `Fehler: ${set.title} – ${t.title}${p.label ? ` ${p.label}` : ''}`;
+    const body = [
+      '**Wo?**',
+      `- Aufgabensatz: ${set.title} (\`${att.setId}\`)`,
+      `- Aufgabe: ${t.title} (\`${t.id}\`)`,
+      `- Teilaufgabe: ${p.label || '–'} (\`${p.id}\`)`,
+      `- Variante: ${variantCode(att.seed)} (Startwert \`${att.seed}\`${att.mixOf != null ? `, Mix \`${att.mixOf}\`` : ''})`,
+      `- Modus: ${modeBadge(att)}`,
+      '',
+      '**Was ist falsch?**',
+      '<!-- z. B. „Die Musterlösung sagt 25, richtig wäre 24, weil …“ -->',
+      '',
+      '',
+      '_Vorbereitet im AP1-Trainer. Es wurden keine Antworten und keine persönlichen Daten übernommen._',
+    ].join('\n');
+    return `${ISSUES_URL}/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
   }
 
   // ------------------------------------------------------------ Markierungen

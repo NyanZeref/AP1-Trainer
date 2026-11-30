@@ -56,7 +56,10 @@
       let v = term();
       while (peek() === '+' || peek() === '−') {
         const op = s[i++];
-        const r = term();
+        const start = i;
+        let r = term();
+        // Wie beim Taschenrechner: „200 + 10 %“ = 200 + 10 % von 200 = 220 (nur bei einem reinen Prozentwert)
+        if (s[i - 1] === '%' && !/[×÷]/.test(s.slice(start, i))) r = v * r;
         v = op === '+' ? v + r : v - r;
       }
       return v;
