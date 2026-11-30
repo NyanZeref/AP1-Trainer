@@ -12,10 +12,10 @@ Der Fortschritt bleibt im `localStorage` des jeweiligen Browsers. Es werden kein
 - **Fortschritt exportieren oder importieren** als JSON-Datei, z. B. für einen Gerätewechsel.
 - **Abgleich Freitext ↔ Musterlösung** (`js/core/keywords.js`): zeigt bei der Selbstbewertung, welche Stichpunkte bzw. Schlüsselbegriffe der Musterlösung in der Antwort vorkommen (Wortendungen, ae/ä und zusammengesetzte Wörter werden toleriert). Keine Punktevorschläge.
 - **Taschenrechner** (`js/core/calc.js`): nur auf Touch-Geräten (`pointer: coarse`), im „Aa“-Fenster einschaltbar, Knopf nur bei Aufgaben mit Zahlenfeldern. Eigener Parser ohne `eval`; der Selbsttest prüft einige Rechnungen.
-- **Nachteilsausgleich** (Mein Fortschritt): Zeitverlängerung in `settings.extraTime`; jede Klausur speichert ihren Wert beim Start in `att.extraTime`.
+- **Nachteilsausgleich** (Fortschritt & Einstellungen): Zeitverlängerung in `settings.extraTime`; jede Klausur speichert ihren Wert beim Start in `att.extraTime`.
 - **Zeiteinteilung** (Klausur mit Zeitlimit): Bearbeitungszeit je Aufgabe wird in `att.time` erfasst (nur bei sichtbarer Seite) und in der Auswertung mit dem Richtwert nach Punkten verglichen.
 - **Prüfungsmix** (`js/sets/ap1-mix.js`): Aufgabe 1–4 aus vier verschiedenen Prüfungen, bevorzugt mit genau 100 Punkten; jede Aufgabe bringt ihre Ausgangssituation mit. Neue Prüfungen werden automatisch einbezogen.
-- **Stärken & Schwächen nach Themen** (Mein Fortschritt): jede Teilaufgabe ist in `js/core/topics.js` einem Thema zugeordnet; je Thema zählen die letzten 25 Teilaufgaben. Schwache Themen werden im Lernplan und in der Trainingsliste hervorgehoben. **Neue Prüfung → dort eintragen**, sonst meldet der Selbsttest fehlende Zuordnungen.
+- **Stärken & Schwächen nach Themen** (Fortschritt & Einstellungen): jede Teilaufgabe ist in `js/core/topics.js` einem Thema zugeordnet; je Thema zählen die letzten 25 Teilaufgaben. Schwache Themen werden im Lernplan und in der Trainingsliste hervorgehoben. **Neue Prüfung → dort eintragen**, sonst meldet der Selbsttest fehlende Zuordnungen.
 - **Anzeige** („Aa“ oben rechts): Farbschema Automatisch/Hell/Dunkel und vier Schriftgrößen. Wird in `js/core/display.js` schon im `<head>` angewendet, damit nichts aufblitzt.
 
 ## Aufbau

@@ -442,8 +442,12 @@ table.qlist td:last-child { white-space: nowrap; }
 .pager { display: flex; justify-content: space-between; gap: 12px; margin: 1.5rem 0 1rem; }
 
 /* Schwächenanalyse nach Themen */
-.topics { display: flex; flex-direction: column; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 14px; margin-bottom: .6rem; }
-.topic-row { display: grid; grid-template-columns: minmax(12rem, 1.3fr) minmax(6rem, 2fr) 6.5rem minmax(7rem, auto); align-items: center; gap: 6px 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+/* Alle Zeilen teilen ein Spaltenraster (subgrid), damit Balken, Prozent und Knöpfe untereinander stehen */
+.topics { display: grid; grid-template-columns: minmax(11rem, max-content) minmax(6rem, 1fr) 6.5rem max-content; column-gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 14px; margin-bottom: .6rem; }
+.topic-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; row-gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+@supports not (grid-template-columns: subgrid) {
+  .topic-row { grid-template-columns: 13rem minmax(6rem, 1fr) 6.5rem 16rem; column-gap: 14px; }
+}
 .topic-row:last-child { border-bottom: 0; }
 .topic-name { font-weight: 600; }
 .topic-name small, .topic-pct small { display: block; font-weight: 400; font-size: .78rem; color: var(--muted); }
@@ -455,7 +459,8 @@ table.qlist td:last-child { white-space: nowrap; }
 .lvl-weak .topic-pct small { color: var(--bad); font-weight: 600; }
 .topic-act { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 @media (max-width: 640px) {
-  .topic-row { grid-template-columns: 1fr auto; }
+  .topics { display: flex; flex-direction: column; }
+  .topic-row { grid-template-columns: 1fr auto; column-gap: 14px; }
   .topic-bar { grid-column: 1 / -1; order: 3; }
   .topic-pct { text-align: right; }
   .topic-act { grid-column: 1 / -1; order: 4; justify-content: flex-start; }
@@ -559,12 +564,13 @@ body.calc-open .wrap { padding-bottom: 440px; }
 .fs-demo { font-weight: 800; line-height: 1.1; }
 .fs-s .fs-demo { font-size: .9rem; } .fs-m .fs-demo { font-size: 1rem; } .fs-l .fs-demo { font-size: 1.15rem; } .fs-xl .fs-demo { font-size: 1.3rem; }
 
-@media (max-width: 640px) {
+/* Reiter als 2×2-Raster, sobald sie nicht mehr in eine Zeile passen */
+@media (max-width: 800px) {
   .topnav { padding-top: .9rem; border-bottom: 0; }
   .topnav .brand { padding-bottom: 0; }
   .maintabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; overflow: visible; order: 3; }
   .topnav .dispbtn { margin-bottom: 0; }
-  .maintabs a { text-align: center; border: 1px solid var(--border); border-radius: 8px; padding: .5rem .4rem; background: var(--surface); }
+  .maintabs a { text-align: center; border: 1px solid var(--border); border-radius: 8px; padding: .5rem .4rem; background: var(--surface); white-space: normal; display: flex; align-items: center; justify-content: center; line-height: 1.25; }
   .maintabs a.active { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 }
 @media (max-width: 560px) {

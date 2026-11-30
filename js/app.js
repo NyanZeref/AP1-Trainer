@@ -335,7 +335,7 @@
     </section>`;
   }
 
-  /** Bereich „Einstellungen & Daten“ am Ende von „Mein Fortschritt“. */
+  /** Bereich „Einstellungen & Daten“ am Ende von „Fortschritt & Einstellungen“. */
   function settingsHtml(hasData) {
     const s = data.settings || {};
     let plan;
@@ -412,7 +412,7 @@
     ['#/', 'Prüfungssimulation'],
     ['#/training', 'Themen-Training'],
     ['#/quiz', 'Begriffs-Quiz'],
-    ['#/verlauf', 'Mein Fortschritt'],
+    ['#/verlauf', 'Fortschritt & Einstellungen'],
   ];
 
   /** Kopfbereich mit Reitern – wird auch vom Quiz verwendet. */
@@ -776,7 +776,6 @@
     return h === 'never' || (typeof h === 'number' && Date.now() < h);
   }
 
-  /** Hinweis in „Mein Fortschritt“, um ausgeblendeten Countdown wieder zu aktivieren. */
   function planHtml() {
     const iso = data.settings && data.settings.examDate;
     const editing = data.settings && data.settings.editDate;
