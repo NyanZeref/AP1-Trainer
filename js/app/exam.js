@@ -221,7 +221,7 @@ function renderAttempt(att) {
   const tabs = inst.tasks.map((x, i) => {
     const pr = progress(att, x);
     const fc = flagCount(att, x);
-    return `<button class="tab ${i === ti ? 'active' : ''}" data-act="tab" data-i="${i}">Aufgabe ${taskNo(x, i)}${fc ? ` <span class="tabflag" title="${fc} markiert">⚑ ${fc}</span>` : ''}<small>${pr.done}/${pr.total} · ${x.points} P.</small></button>`;
+    return `<button class="tab ${i === ti ? 'active' : ''}" data-act="tab" data-i="${i}">Aufgabe ${taskNo(x, i)}${fc ? ` <span class="tabflag" title="${fc} markiert">⚑ ${fc}</span>` : ''}<small>${pr.done}/${pr.total}<span class="tab-pts"> · ${x.points} P.</span></small></button>`;
   }).join('');
 
   app.innerHTML = `
@@ -245,6 +245,9 @@ function renderAttempt(att) {
     </div>
     <p class="muted small center">Dezimalzahlen mit Komma oder Punkt eingeben, z. B. 44,53. Tausenderpunkte sind erlaubt, wenn ein Komma folgt (1.234,50). Antworten werden automatisch gespeichert.</p>`;
 
+  // Handy: bei vielen Aufgaben die aktive in der seitlich scrollbaren Reiterzeile sichtbar machen
+  const tabRow = app.querySelector('.tabs'), activeTab = tabRow && tabRow.querySelector('.tab.active');
+  if (activeTab && tabRow.scrollWidth > tabRow.clientWidth) tabRow.scrollLeft = activeTab.offsetLeft - tabRow.offsetLeft - 24;
   if (dl && !att.finishedAt) trackSet(att, t.id); else trackEnd();
   const fab = calcOn() && !att.finishedAt && hasNumbers(t);
   document.body.classList.toggle('has-calcfab', fab);

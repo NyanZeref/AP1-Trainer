@@ -10,10 +10,15 @@ function summaryHtml(att, inst) {
   const r = attemptResult(att, inst);
   const set = AP1.getSet(att.setId);
   const graded = set && set.kind === 'exam' && !isReview(att);
+  const cls = graded ? (r.grade.note <= 2 ? 'ok' : r.grade.note <= 4 ? 'partial' : 'wrong')
+    : (r.percent >= 75 ? 'ok' : r.percent >= 50 ? 'partial' : 'wrong');
   return `<div class="score-head">
-      <div class="big">${pts(r.score)}<span> / ${r.max} Punkte</span></div>
-      <div class="pct">${pts(r.percent)} %</div>
-      ${graded ? `<div class="grade">Note ${r.grade.note} <span>(${r.grade.text})</span></div>` : ''}
+      <div class="score-badge ${cls}" aria-hidden="true">${graded ? `<b>${r.grade.note}</b><small>Note</small>` : `<b>${Math.round(r.percent)}</b><small>Prozent</small>`}</div>
+      <div class="score-main">
+        ${graded ? `<div class="grade">Note ${r.grade.note} <span>(${r.grade.text})</span></div>` : ''}
+        <div class="big">${pts(r.score)}<span> / ${r.max} Punkte</span> <span class="pct">· ${pts(r.percent)} %</span></div>
+        ${graded ? gradeBar(r) : ''}
+      </div>
     </div>
     ${isReview(att) ? '<p class="muted small">Fehler-Wiederholung: Es wurden nur die Teilaufgaben abgefragt, bei denen vorher Punkte gefehlt haben. Deshalb gibt es hier keine Note, und das Ergebnis zählt nicht in Bestwerte und Notenverlauf.</p>' : ''}
     ${retryHtml(att, inst)}
@@ -87,7 +92,8 @@ function retryHtml(att, inst) {
 
 function modeBadge(att) {
   if (isReview(att)) return 'Fehler wiederholen';
-  return att.mode === 'exam' ? 'Klausurmodus' : 'Übungsmodus';
+  const set = AP1.getSet(att.setId);
+  return att.mode === 'exam' ? (set && set.kind !== 'exam' ? 'Testmodus' : 'Klausurmodus') : 'Übungsmodus';
 }
 
 function flaggedSummary(att, inst) {
@@ -103,6 +109,24 @@ function flaggedSummary(att, inst) {
 }
 
 /** IHK-Punkte-Noten-Schlüssel mit hervorgehobener eigener Note. */
+/** Leiste mit den IHK-Notenbereichen, eigener Markierung und Abstand zur nächstbesseren Note. */
+const GRADE_ZONES = [[0, 30, 6], [30, 50, 5], [50, 67, 4], [67, 81, 3], [81, 92, 2], [92, 100, 1]];
+function gradeBar(r) {
+  const p = Math.max(0, Math.min(100, r.percent));
+  const next = GRADE_ZONES.find(([from, , n]) => n === r.grade.note - 1);
+  let hint;
+  if (!next) hint = 'Bestnote erreicht.';
+  else {
+    const need = next[0] / 100 * r.max - r.score;
+    hint = `Noch <strong>${pts(Math.max(0.5, Math.ceil(need * 2) / 2))} ${need <= 1 ? 'Punkt' : 'Punkte'}</strong> bis Note ${next[2]}.`;
+  }
+  return `<div class="gradebar" role="img" aria-label="${pts(r.percent)} Prozent, Note ${r.grade.note}">
+      ${GRADE_ZONES.map(([from, to, n]) => `<span class="gz gz${n}${n === r.grade.note ? ' mine' : ''}" style="flex:${to - from}">${n}</span>`).join('')}
+      <i class="gb-mark" style="left:${p.toFixed(1)}%"></i>
+    </div>
+    <p class="gb-hint small">${hint}${r.pending ? ' (vorläufig)' : ''}</p>`;
+}
+
 function gradeTable(r) {
   const rows = [
     [1, 'sehr gut', '100 – 92'], [2, 'gut', 'unter 92 – 81'], [3, 'befriedigend', 'unter 81 – 67'],
