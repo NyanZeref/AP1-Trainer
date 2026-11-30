@@ -530,7 +530,7 @@
     if (!best) return '';
     const cls = exam ? (best.grade.note <= 2 ? 'ok' : best.grade.note <= 4 ? 'partial' : 'wrong')
       : (best.percent >= 75 ? 'ok' : best.percent >= 50 ? 'partial' : 'wrong');
-    return `<span class="badge ${cls}" title="Bestes Ergebnis">✓ ${exam ? `Note ${best.grade.note} · ` : ''}${pts(best.percent)} %</span>`;
+    return `<span class="badge ${cls}" title="Bestes Ergebnis">${cls === 'ok' ? '✓ ' : ''}${exam ? `Note ${best.grade.note} · ` : ''}${Math.round(best.percent)} %</span>`;
   }
 
   function setRow(set, weak) {
