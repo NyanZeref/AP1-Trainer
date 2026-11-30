@@ -322,13 +322,51 @@
   const examMinutes = (att, inst) => (inst.durationMin ? withExtra(inst.durationMin, att.extraTime) : null);
   const extraBadge = (att) => (att.extraTime ? ` <span class="badge" title="Nachteilsausgleich: ${att.extraTime} % mehr Bearbeitungszeit">⏱ +${att.extraTime} %</span>` : '');
 
+  let extraNote = ''; // Bestätigung direkt unter der Auswahl (einmalig)
   function extraSettingHtml() {
     const p = extraPct();
+    const note = extraNote; extraNote = '';
     return `<section class="settingcard">
-      <label class="settingrow"><span><strong>⏱ Nachteilsausgleich</strong><br><span class="small muted">Zeitverlängerung für Klausuren</span></span>
-        <select data-act="extratime" aria-label="Zeitverlängerung">${EXTRA_OPTS.map((v) => `<option value="${v}"${v === p ? ' selected' : ''}>${v ? `+${v} % (${withExtra(90, v)} statt 90 Minuten)` : 'keine Verlängerung'}</option>`).join('')}</select></label>
-      <p class="small muted">Wurde Ihnen für die Abschlussprüfung eine Zeitverlängerung genehmigt, stellen Sie hier dieselbe Verlängerung ein, damit Sie unter realistischen Bedingungen üben. Sie gilt für alle ab jetzt gestarteten Klausuren, bereits laufende behalten ihre Zeit. Die Angabe wird nur in diesem Browser gespeichert.</p>
+      <h3>⏱ Nachteilsausgleich</h3>
+      <label class="small muted" for="extratime">Zeitverlängerung für Klausuren</label>
+      <select id="extratime" data-act="extratime">${EXTRA_OPTS.map((v) => `<option value="${v}"${v === p ? ' selected' : ''}>${v ? `+${v} % (${withExtra(90, v)} statt 90 Minuten)` : 'keine Verlängerung'}</option>`).join('')}</select>
+      ${note ? `<p class="okline small" role="status">✓ ${note}</p>` : ''}
+      <p class="small muted">Wurde Ihnen für die Abschlussprüfung eine Zeitverlängerung genehmigt, stellen Sie hier dieselbe Verlängerung ein. Sie gilt für alle ab jetzt gestarteten Klausuren; laufende behalten ihre Zeit. Die Angabe bleibt nur in diesem Browser.</p>
     </section>`;
+  }
+
+  /** Bereich „Einstellungen & Daten“ am Ende von „Mein Fortschritt“. */
+  function settingsHtml(hasData) {
+    const s = data.settings || {};
+    let plan;
+    if (s.examDate) {
+      const [y, m, d] = s.examDate.split('-').map(Number);
+      const txt = new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      const days = daysLeft(s.examDate);
+      plan = `<p>Ihre AP1: <strong>${txt}</strong>${days >= 0 ? ` – noch ${days} ${days === 1 ? 'Tag' : 'Tage'}` : ''}.</p><p class="small muted">Countdown und Lernplan stehen auf der Startseite.</p>
+        <p><button class="btn small" data-act="plan-show">Datum ändern</button></p>`;
+    } else {
+      plan = `<p>${planHidden() ? 'Countdown und Lernplan sind ausgeblendet.' : 'Noch kein Prüfungstermin eingetragen.'}</p><p class="small muted">Mit Termin zeigt die Startseite die verbleibenden Tage und jeden Tag einen passenden Lernplan.</p>
+        <p><button class="btn small" data-act="plan-show">Prüfungstermin eintragen</button></p>`;
+    }
+    const cur = AP1.display.read();
+    const touch = AP1.calc.isTouch();
+    return `<h2>Einstellungen & Daten</h2>
+      <div class="settings-grid">
+        ${extraSettingHtml()}
+        <section class="settingcard"><h3>📅 Prüfungstermin</h3>${plan}</section>
+        <section class="settingcard"><h3>Aa Anzeige</h3>
+          <p>Aktuell: <strong>${THEME_LABELS[cur.theme][0]}</strong> · Schrift <strong>${SIZE_LABELS[cur.size]}</strong>${touch ? ` · Taschenrechner <strong>${calcOn() ? 'an' : 'aus'}</strong>` : ''}</p>
+          <p class="small muted">Farbschema, Schriftgröße${touch ? ' und Taschenrechner' : ''} ändern Sie jederzeit über den Knopf „Aa“ oben rechts – auch während einer Prüfung.</p>
+          <p><button class="btn small" data-display>Anzeige einstellen</button></p></section>
+        <section class="settingcard"><h3>💾 Datensicherung</h3>
+          <p class="small muted">Ihr Fortschritt liegt nur in diesem Browser. Wenn Sie die Browserdaten löschen oder das Gerät wechseln, ist er weg – sichern Sie ihn deshalb ab und zu als Datei.</p>
+          <div class="row-actions">
+            <button class="btn small" data-act="export" ${hasData ? '' : 'disabled'}>Fortschritt exportieren</button>
+            <label class="btn small">Fortschritt importieren<input type="file" accept="application/json,.json" data-act="import" hidden></label>
+          </div></section>
+        ${appSectionHtml()}
+      </div>`;
   }
 
   function deadline(att, inst) {
@@ -550,12 +588,11 @@
     else if (isIOS()) install = '<p class="small">Auf dem iPhone/iPad: In Safari unten auf <strong>Teilen</strong> <span aria-hidden="true">⬆︎</span> tippen und <strong>„Zum Home-Bildschirm“</strong> wählen.</p>';
     else install = '<p class="small">Installieren: In Chrome oder Edge oben in der Adressleiste auf das Installieren-Symbol klicken, auf dem Android-Handy im Browsermenü <strong>„App installieren“</strong> bzw. <strong>„Zum Startbildschirm hinzufügen“</strong> wählen.</p>';
 
-    return `<h2>App & Offline-Nutzung</h2>
-      <div class="appbox">
+    return `<section class="settingcard settingwide"><h3>📲 App & Offline-Nutzung</h3>
         <p>${status}</p>
         ${install}
         <p class="muted small">Die installierte App startet ohne Browserleiste und mit eigenem Symbol. Updates kommen automatisch, sobald Sie online sind.${isIOS() ? ' Hinweis für iPhone/iPad: Die App vom Home-Bildschirm hat einen eigenen Speicher – Fortschritt aus Safari bei Bedarf über Exportieren/Importieren übertragen.' : ''}</p>
-      </div>`;
+      </section>`;
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -740,14 +777,6 @@
   }
 
   /** Hinweis in „Mein Fortschritt“, um ausgeblendeten Countdown wieder zu aktivieren. */
-  function planSettingHtml() {
-    const s = data.settings || {};
-    if (s.examDate) return '';
-    if (!planHidden()) return '';
-    const txt = s.planHidden === 'never' ? 'dauerhaft ausgeblendet' : `bis ${new Date(s.planHidden).toLocaleDateString('de-DE')} ausgeblendet`;
-    return `<p class="small muted">📅 Countdown und Lernplan sind ${txt}. <button class="linkbtn" data-act="plan-show">Jetzt Prüfungstermin eintragen</button></p>`;
-  }
-
   function planHtml() {
     const iso = data.settings && data.settings.examDate;
     const editing = data.settings && data.settings.editDate;
@@ -965,18 +994,11 @@
     app.innerHTML = `${AP1.nav(tab)}${notices}
       <section>
         <p class="tabintro">Begriffs-Quiz: <strong>${known} von ${AP1.quizTerms.length}</strong> Abkürzungen sicher gelernt.</p>
-        ${extraSettingHtml()}
-        ${planSettingHtml()}
         ${gradeHistoryHtml()}
         ${topicsHtml()}
         <h2>Meine Durchgänge</h2>
         ${atts.length ? `<div class="table-wrap"><table class="data list"><thead><tr><th>Aufgabensatz</th><th>Modus</th><th>Gestartet</th><th>Status</th><th>Punkte</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Noch keine Durchgänge.</p>'}
-        <div class="row-actions">
-          <button class="btn small" data-act="export" ${atts.length || Object.keys(data.quiz || {}).length ? '' : 'disabled'}>Fortschritt exportieren</button>
-          <label class="btn small">Fortschritt importieren<input type="file" accept="application/json,.json" data-act="import" hidden></label>
-        </div>
-        <p class="muted small">Ihr Fortschritt wird nur in diesem Browser auf diesem Gerät gespeichert. Es werden keine Daten an einen Server übertragen. Wenn Sie die Browserdaten löschen, ist der Fortschritt weg. Mit „Exportieren“ sichern Sie ihn als Datei.</p>
-        ${appSectionHtml()}
+        ${settingsHtml(atts.length || Object.keys(data.quiz || {}).length)}
       </section>`;
     bindGradeChart();
   }
@@ -1380,8 +1402,9 @@
       data.settings = Object.assign({}, data.settings, { extraTime: Number(el.value) });
       if (!data.settings.extraTime) delete data.settings.extraTime;
       save();
-      flash = data.settings.extraTime ? `Zeitverlängerung gespeichert: Klausuren dauern jetzt ${withExtra(90, data.settings.extraTime)} statt 90 Minuten.` : 'Zeitverlängerung ausgeschaltet: Klausuren dauern wieder 90 Minuten.';
+      extraNote = data.settings.extraTime ? `Gespeichert: Klausuren dauern jetzt ${withExtra(90, data.settings.extraTime)} statt 90 Minuten.` : 'Gespeichert: Klausuren dauern wieder 90 Minuten.';
       renderHome();
+      const sel = app.querySelector('[data-act=extratime]'); if (sel) sel.focus();
       return;
     }
     if (el.dataset.act === 'examdate') {
