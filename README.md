@@ -36,7 +36,17 @@ js/core/figures.js         SVG-Grafiken (Anschlüsse, RJ45, UML-Anwendungsfall m
                            Struktogramm, Gantt, Tabellen, Konsole, Lesetext
 js/core/selftest.js        Selbsttest (index.html?selftest)
 js/sets/*.js               Aufgabensätze, eine Datei pro Prüfung bzw. Training
-js/app.js                  Oberfläche
+js/app/                    Oberfläche, aufgeteilt nach Bereichen (klassische Skripte mit gemeinsamem
+                           Gültigkeitsbereich, Reihenfolge in index.html beachten):
+  state.js                 Speicher, Durchgänge, Punkte, Zeitlimit/Nachteilsausgleich, Zeiterfassung
+  dialogs.js               Dialogfenster, Gruppenlinks
+  nav.js                   Kopfzeile mit Logo, Reiter, Anzeige-Einstellungen
+  home.js                  Startseite, Themen-Training, Willkommen, Lernplan
+  progress.js              Fortschritt & Einstellungen (Schwächenanalyse, Notenverlauf, Einstellungen)
+  info.js                  Über & Datenschutz, App-Installation, Offline
+  exam.js                  Bearbeitung: Felder, Teilaufgaben, Markierungen, Fehler melden
+  result.js                Auswertung, Zeiteinteilung, Notenschlüssel
+  main.js                  Routing und Ereignisse (startet die App, muss zuletzt geladen werden)
 ```
 
 Gerüst:
@@ -75,11 +85,11 @@ Die Summe der Feldpunkte einer Aufgabe muss `points` ergeben. Der Selbsttest pr�
 
 ## App & Offline
 
-- Auf der Website (https) registriert `js/app.js` den Service Worker `sw.js`. Beim ersten Besuch werden alle Dateien gespeichert;
+- Auf der Website (https) registriert `js/app/info.js` den Service Worker `sw.js`. Beim ersten Besuch werden alle Dateien gespeichert;
   danach funktioniert die App auch ohne Internet. Beim direkten Öffnen der Datei (file://) gibt es keine Offline-Funktion.
 - Mit Internet wird immer die aktuelle Version geladen (Netzwerk zuerst). Neue Aufgabensätze, die in `index.html` eingetragen sind,
   werden automatisch mit gespeichert – an `sw.js` muss dafür nichts geändert werden.
-- Logo: `icons/icon.svg` (Katze auf dem Monitor, Hintergrund `#1f5fbf`) – daraus die PNGs 192, 512, 512 maskable (Motiv auf 72 % verkleinert, vollflächig), 180 Apple (vollflächig) und 32 (Favicon). Dieselbe Grafik steht als `LOGO_SVG` in `js/app.js`.
+- Logo: `icons/icon.svg` (Katze auf dem Monitor, Hintergrund `#1f5fbf`) – daraus die PNGs 192, 512, 512 maskable (Motiv auf 72 % verkleinert, vollflächig), 180 Apple (vollflächig) und 32 (Favicon). Dieselbe Grafik steht als `LOGO_SVG` in `js/app/nav.js`.
 
 ## Begriffs-Quiz
 
