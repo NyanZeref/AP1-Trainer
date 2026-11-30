@@ -11,7 +11,7 @@
   const num = (n, d) => n.toLocaleString('de-DE', { minimumFractionDigits: d == null ? 0 : d, maximumFractionDigits: d == null ? 2 : d });
 
   const KUNDEN = [
-    { name: 'Hellweg Frischelogistik AG', ware: 'Kühlware für den Lebensmittelhandel' },
+    { name: 'Weidental Frischelogistik AG', ware: 'Kühlware für den Lebensmittelhandel' },
     { name: 'Orbis Ersatzteilzentrum AG', ware: 'Ersatzteile für Landmaschinen' },
     { name: 'Medivert Klinikbedarf AG', ware: 'Verbrauchsmaterial für Kliniken' },
   ];

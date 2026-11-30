@@ -12,8 +12,8 @@
 
   const FIRMEN = [
     { name: 'Aurelia Versicherungs-AG', art: 'Versicherungsunternehmen' },
-    { name: 'Nordbank Finanzservice AG', art: 'Finanzdienstleister' },
-    { name: 'Helvia Assekuranz AG', art: 'Versicherungsunternehmen' },
+    { name: 'Brückfeld Finanzservice AG', art: 'Finanzdienstleister' },
+    { name: 'Falkenried Assekuranz AG', art: 'Versicherungsunternehmen' },
   ];
 
   // ---------------------------------------------------------------- Aufgabe 1

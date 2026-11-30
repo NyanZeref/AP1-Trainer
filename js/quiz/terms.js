@@ -244,6 +244,17 @@
     ['B2C', 'Business to Consumer', 'Geschäftsbeziehung zwischen Unternehmen und Privatkunden.', 'biz', 0],
     ['EDV', 'Elektronische Datenverarbeitung', 'Älterer Begriff für die Verarbeitung von Daten mit Computern.', 'biz', 0],
     ['IKT', 'Informations- und Kommunikationstechnik', 'Oberbegriff für IT und Telekommunikation.', 'biz', 0],
+    // ------------------------------------------------------------ Ergänzungen aus den Themen-Trainings
+    ['OCR', 'Optical Character Recognition', 'Texterkennung: wandelt eingescannten oder fotografierten Text in bearbeitbaren, durchsuchbaren Text um.', 'sw', 0],
+    ['TBW', 'Terabytes Written', 'Vom Hersteller zugesicherte Datenmenge, die auf eine SSD geschrieben werden kann – Maß für ihre Haltbarkeit.', 'hw', 0],
+    ['XMP', 'Extreme Memory Profile', 'Im Arbeitsspeicher hinterlegtes Profil; im UEFI aktiviert, läuft der RAM mit dem beworbenen Takt (bei AMD heißt das Gegenstück EXPO).', 'hw', 0],
+    ['ADF', 'Automatic Document Feeder', 'Automatischer Dokumenteneinzug an Scanner oder Multifunktionsgerät, der einen Blattstapel nacheinander einzieht.', 'hw', 0],
+    ['GPL', 'GNU General Public License', 'Open-Source-Lizenz mit Copyleft: Veränderte Programme dürfen nur unter derselben Lizenz weitergegeben werden.', 'law', 0],
+    ['OEM', 'Original Equipment Manufacturer', 'Erstausrüster; eine so bezeichnete Software-Lizenz ist an das Gerät gebunden, mit dem sie verkauft wurde.', 'law', 0],
+    ['CE', 'Conformité Européenne', 'Kennzeichnung, mit der der Hersteller selbst erklärt, dass ein Produkt die geltenden EU-Vorschriften erfüllt – kein Prüfsiegel.', 'law', 0],
+    ['GS', 'Geprüfte Sicherheit', 'Prüfzeichen, das eine unabhängige Prüfstelle nach dem Produktsicherheitsgesetz vergibt.', 'law', 0],
+    ['CSM', 'Compatibility Support Module', 'UEFI-Modul, das ein klassisches BIOS nachbildet, damit ältere Betriebssysteme starten können (Secure Boot ist dann aus).', 'hw', 0],
+    ['WoL', 'Wake on LAN', 'Einschalten eines ausgeschalteten Rechners über das Netzwerk mit einem speziellen Datenpaket („Magic Packet“).', 'net', 0, ['wol']],
   ];
 
   AP1.quizTerms = T.map(([abbr, long, info, cat, ap1, alt]) => ({ id: abbr, abbr, long, info, cat, ap1: !!ap1, alt: alt || [] }));
