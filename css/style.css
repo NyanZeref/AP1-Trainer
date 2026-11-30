@@ -575,6 +575,22 @@ body.calc-open .wrap { padding-bottom: 440px; }
   .table-wrap:has(table.list) { overflow: visible; }
 }
 
+/* Willkommen beim ersten Besuch */
+.welcome { background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%); border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: 1rem 1.2rem 1.1rem; margin: 0 0 1rem; }
+.welcome-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.welcome h1 { margin: 0 0 .3rem; font-size: 1.35rem; }
+.welcome > p { margin: 0 0 .9rem; color: var(--muted); }
+.welcome-x { border: 0; background: transparent; color: var(--muted); font-size: 1.1rem; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.welcome-x:hover { background: var(--surface-2); color: var(--text); }
+.welcome-steps { list-style: none; margin: 0 0 .9rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.welcome-steps li { display: flex; gap: 10px; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .65rem .75rem; }
+.welcome-steps strong { display: block; }
+.welcome-steps li > div > span { display: block; font-size: .9rem; color: var(--muted); }
+.welcome-no { flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-text); font-weight: 800; font-size: .9rem; }
+.welcome-steps li.done .welcome-no { background: var(--ok); }
+.welcome-steps li.done strong { text-decoration: line-through; color: var(--muted); }
+@media (max-width: 760px) { .welcome-steps { grid-template-columns: 1fr; gap: 6px; } }
+
 /* Prüfungsmix */
 .setrow-mix { border-style: dashed; border-color: var(--accent); }
 .mixnote { background: var(--surface); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 1rem; }

@@ -516,6 +516,27 @@
     return x && x.rated && x.percent < 50 ? x : null;
   }
 
+  /** Willkommen beim ersten Besuch: solange noch nichts begonnen wurde und nicht ausgeblendet. */
+  function welcomeHtml() {
+    const s = data.settings || {};
+    if (s.welcomeHidden || Object.keys(data.attempts || {}).length) return '';
+    const dateDone = !!s.examDate;
+    const step = (n, done, title, text) => `<li class="${done ? 'done' : ''}"><span class="welcome-no" aria-hidden="true">${done ? '✓' : n}</span><div><strong>${title}</strong><span>${text}</span></div></li>`;
+    return `<section class="welcome" aria-labelledby="welcome-title">
+      <div class="welcome-head">
+        <h1 id="welcome-title">Willkommen beim AP1-Trainer</h1>
+        <button class="welcome-x" data-act="welcome-hide" aria-label="Willkommen ausblenden" title="Ausblenden">✕</button>
+      </div>
+      <p>Kostenlose Vorbereitung auf Teil 1 der Abschlussprüfung in den IT-Berufen – ohne Anmeldung, Ihr Fortschritt bleibt in diesem Browser.</p>
+      <ol class="welcome-steps">
+        ${step(1, dateDone, 'Prüfungstermin eintragen', dateDone ? 'Erledigt – Countdown und Lernplan stehen unten.' : 'Direkt hier darunter. Dann gibt es einen Countdown und jeden Tag einen Lernplan.')}
+        ${step(2, false, 'Prüfung oder Training wählen', 'Eine <a href="#prueflist">Prüfungssimulation</a> unter Echtbedingungen oder gezielt ein <a href="#/training">Themen-Training</a>.')}
+        ${step(3, false, 'Fortschritt ansehen', 'Noten, Stärken und Schwächen finden Sie unter <a href="#/verlauf">Fortschritt & Einstellungen</a>.')}
+      </ol>
+      <button class="btn small ghost" data-act="welcome-hide">Verstanden, ausblenden</button>
+    </section>`;
+  }
+
   /** Einleitung eines Reiters: eine Zeile, die Modi als Kacheln, darunter der Gruppenlink. */
   function introHtml(lead, modes, groupLabel) {
     return `<div class="intro">
@@ -983,12 +1004,13 @@
 
     if (tab === '#/') {
       app.innerHTML = `${AP1.nav(tab)}${notices}
+        ${welcomeHtml()}
         ${planHtml()}
         ${introHtml('Prüfungen nach Themen und Aufbau früherer AP1 – jeder Durchgang mit neuen Zahlenwerten.', [
           ['📝', 'Klausur', [`${withExtra(90, extraPct())} Minuten mit Timer${extraPct() ? ` (inkl. ${extraPct()} % Nachteilsausgleich)` : ''}`, 'Auswertung mit Note nach IHK-Schlüssel']],
           ['💡', 'Üben', ['ohne Zeitlimit', 'Lösung und Lösungsweg nach jeder Teilaufgabe']],
         ], '👥 Gemeinsame Prüfung für eine Gruppe erstellen')}
-        <div class="setlist">
+        <div class="setlist" id="prueflist">
           <article class="setrow setrow-random">
             <div class="setrow-main"><h3>🎲 Zufällige Prüfung</h3><p class="muted small">Eine der ${AP1.sets.filter((s) => s.kind === 'exam' && !s.mix).length} Prüfungen wird zufällig ausgewählt – bevorzugt eine, die Sie noch nicht abgeschlossen haben.</p></div>
             <div class="setrow-actions">
@@ -1496,6 +1518,13 @@
   });
 
   app.addEventListener('click', (e) => {
+    const jump = e.target.closest('a[href="#prueflist"]');
+    if (jump) {
+      e.preventDefault();
+      const list = document.getElementById('prueflist');
+      if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     const el = e.target.closest('[data-act]');
     if (!el || el.tagName === 'INPUT') return;
     const act = el.dataset.act;
@@ -1554,6 +1583,11 @@
           { label: 'Abbrechen', primary: true, run: () => {} },
         ],
       });
+      return;
+    }
+    if (act === 'welcome-hide') {
+      data.settings = Object.assign({}, data.settings, { welcomeHidden: true });
+      save(); renderHome();
       return;
     }
     if (act === 'plan-skip' || act === 'plan-never') {
