@@ -500,16 +500,33 @@
     return x && x.rated && x.percent < 50 ? x : null;
   }
 
+  /** Untertitel: bei Prüfungen die vier Aufgabenthemen (aus den Aufgabentiteln), sonst die Beschreibung. */
+  function setSubtitle(set) {
+    if (set.kind === 'exam' && !set.mix) {
+      const themes = set.tasks.map((t) => String(t.title || '').split(' – ')[1]).filter(Boolean);
+      if (themes.length) return themes.join(' · ');
+    }
+    return set.subtitle || '';
+  }
+
+  /** Abzeichen mit dem besten Ergebnis: Note bei Prüfungen, Prozent bei Trainings. */
+  function resultBadge(best, exam) {
+    if (!best) return '';
+    const cls = exam ? (best.grade.note <= 2 ? 'ok' : best.grade.note <= 4 ? 'partial' : 'wrong')
+      : (best.percent >= 75 ? 'ok' : best.percent >= 50 ? 'partial' : 'wrong');
+    return `<span class="badge ${cls}" title="Bestes Ergebnis">✓ ${exam ? `Note ${best.grade.note} · ` : ''}${pts(best.percent)} %</span>`;
+  }
+
   function setRow(set, weak) {
     const { best, running } = setStatus(set);
     const exam = set.kind === 'exam';
-    const info = [
-      weak ? `<span class="badge wrong" title="Ihre Prüfungs- und Trainingsergebnisse im Thema „${esc(weak.topic.label)}“ liegen bei ${Math.round(weak.percent)} %">Schwachstelle · ${Math.round(weak.percent)} %</span>` : '',
-      best ? `Bestes Ergebnis: <strong>${pts(best.percent)} %</strong>${exam ? ` · Note ${best.grade.note}` : ''}` : '<span class="muted">noch nicht bearbeitet</span>',
+    const badges = [
+      resultBadge(best, exam),
       running ? `<a href="#/a/${running.id}" class="badge warn">angefangen – fortsetzen</a>` : '',
+      weak ? `<span class="badge wrong" title="Ihre Prüfungs- und Trainingsergebnisse im Thema „${esc(weak.topic.label)}“ liegen bei ${Math.round(weak.percent)} %">Schwachstelle · ${Math.round(weak.percent)} %</span>` : '',
     ].filter(Boolean).join(' ');
     return `<article class="setrow${set.mix ? ' setrow-mix' : ''}">
-      <div class="setrow-main"><h3>${set.mix ? '🔀 Prüfungsmix' : esc(set.title)}</h3><p class="muted small">${esc(set.subtitle || '')}</p><p class="small">${info}</p></div>
+      <div class="setrow-main"><div class="setrow-head"><h3>${set.mix ? '🔀 Prüfungsmix' : esc(set.title)}</h3>${badges}</div><p class="muted small setrow-sub">${esc(setSubtitle(set))}</p></div>
       <div class="setrow-actions">
         <button class="btn primary" data-act="start" data-set="${esc(set.id)}" data-mode="exam">${exam ? 'Klausur' : 'Test'}<small>${set.durationMin ? withExtra(set.durationMin, extraPct()) + ' Min.' : 'ohne Zeitlimit'}</small></button>
         <button class="btn" data-act="start" data-set="${esc(set.id)}" data-mode="practice">Üben<small>mit Feedback</small></button>
@@ -980,10 +997,10 @@
       }
       return `<tr>
         <td>${set ? esc(set.title) : esc(att.setId)}${inst && inst.mix ? `<br><span class="muted small">🔀 Mix aus ${inst.mix.map(esc).join(', ')}</span>` : ''}${att.group ? `<br><span class="muted small">👥 Variante ${variantCode(att.seed)}</span>` : ''}</td>
-        <td>${isReview(att) ? 'Fehler wiederholen' : att.mode === 'exam' ? 'Klausur' : 'Übung'}</td>
-        <td>${fmtDateTime(att.startedAt)}</td>
-        <td>${status}</td>
-        <td>${scoreCell}</td>
+        <td data-label="Modus">${isReview(att) ? 'Fehler wiederholen' : att.mode === 'exam' ? 'Klausur' : 'Übung'}</td>
+        <td data-label="Gestartet">${fmtDateTime(att.startedAt)}</td>
+        <td data-label="Status">${status}</td>
+        <td data-label="Punkte">${scoreCell}</td>
         <td class="actions">${inst ? `<a class="btn small" href="#/${att.finishedAt ? 'r' : 'a'}/${att.id}">${att.finishedAt ? 'Ansehen' : 'Fortsetzen'}</a>` : ''}
           <button class="btn small ghost" data-act="delete" data-id="${att.id}">Löschen</button></td>
       </tr>`;
