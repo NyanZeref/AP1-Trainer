@@ -8,7 +8,7 @@
  * Beim Installieren werden alle Dateien vorab gespeichert. Die Liste der Skripte wird
  * dabei aus der index.html gelesen, neue Aufgabensätze werden also automatisch erfasst.
  */
-const CACHE = 'ap1-trainer-v2';
+const CACHE = 'ap1-trainer-v3';
 const CORE = [
   './',
   'index.html',
@@ -19,6 +19,7 @@ const CORE = [
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
   'icons/favicon-32.png',
+  'icons/icon.svg',
 ];
 const TIMEOUT_MS = 4000;
 

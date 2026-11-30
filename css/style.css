@@ -87,10 +87,12 @@ code { background: var(--surface-2); padding: .1em .35em; border-radius: 4px; fo
 .hero p { margin: 0; color: var(--muted); }
 
 /* Kopf mit Reitern */
-.topnav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 1.25rem 0 0; border-bottom: 1px solid var(--border); margin-bottom: 1.25rem; }
+.topnav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 1.25rem 0 0; border-bottom: 1px solid var(--border); margin-bottom: 1.25rem; }
 .topnav .brand { font-size: 1.35rem; font-weight: 800; color: var(--text); text-decoration: none; padding-bottom: .6rem; }
+.topnav .brand { display: inline-flex; align-items: center; gap: .45rem; }
+.brand-logo { width: 1.75em; height: 1.75em; flex: none; border-radius: 22%; }
 .maintabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-.maintabs a { white-space: nowrap; padding: .55rem .9rem; color: var(--muted); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
+.maintabs a { white-space: nowrap; padding: .55rem .75rem; color: var(--muted); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
 .maintabs a:hover { color: var(--text); }
 .maintabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
 .tabintro { color: var(--muted); margin: 0 0 1rem; }
@@ -112,6 +114,7 @@ code { background: var(--surface-2); padding: .1em .35em; border-radius: 4px; fo
 .setlist { display: grid; gap: 10px; }
 .setgroup { font-size: 1.05rem; margin: 1.6rem 0 .6rem; display: flex; align-items: center; gap: .45rem; }
 .setgroup:first-of-type { margin-top: 1rem; }
+.gicon { width: 1.5rem; height: 1.5rem; padding: .25rem; flex: none; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; box-sizing: content-box; }
 .setrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }
 .setrow-main { flex: 1 1 280px; min-width: 0; }
 .setrow h3 { margin: 0; font-size: 1.05rem; }
@@ -614,6 +617,15 @@ body.calc-open .wrap { padding-bottom: 440px; }
 .seg:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fs-demo { font-weight: 800; line-height: 1.1; }
 .fs-s .fs-demo { font-size: .9rem; } .fs-m .fs-demo { font-size: 1rem; } .fs-l .fs-demo { font-size: 1.15rem; } .fs-xl .fs-demo { font-size: 1.3rem; }
+
+/* Passt die Kopfzeile nicht in eine Reihe (per JS erkannt, z. B. bei großer Schrift): Logo und „Aa“ oben, Reiter darunter */
+.topnav.nav-stack .maintabs { order: 3; width: 100%; }
+.topnav.nav-stack .brand, .topnav.nav-stack .dispbtn { padding-bottom: 0; margin-bottom: 0; }
+/* Passen die Reiter auch dann nicht: Raster wie auf dem Handy */
+.topnav.nav-grid { border-bottom: 0; }
+.topnav.nav-grid .maintabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; overflow: visible; }
+.topnav.nav-grid .maintabs a { text-align: center; border: 1px solid var(--border); border-radius: 8px; padding: .5rem .4rem; background: var(--surface); white-space: normal; display: flex; align-items: center; justify-content: center; line-height: 1.25; }
+.topnav.nav-grid .maintabs a.active { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 
 /* Reiter als 2×2-Raster, sobald sie nicht mehr in eine Zeile passen */
 @media (max-width: 800px) {

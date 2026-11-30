@@ -79,7 +79,7 @@ Die Summe der Feldpunkte einer Aufgabe muss `points` ergeben. Der Selbsttest pr�
   danach funktioniert die App auch ohne Internet. Beim direkten Öffnen der Datei (file://) gibt es keine Offline-Funktion.
 - Mit Internet wird immer die aktuelle Version geladen (Netzwerk zuerst). Neue Aufgabensätze, die in `index.html` eingetragen sind,
   werden automatisch mit gespeichert – an `sw.js` muss dafür nichts geändert werden.
-- Icons neu erzeugen: Hintergrund `#1f5fbf`, Größen 192, 512, 512 (maskable), 180 (Apple), 32 (Favicon).
+- Logo: `icons/icon.svg` (Katze auf dem Monitor, Hintergrund `#1f5fbf`) – daraus die PNGs 192, 512, 512 maskable (Motiv auf 72 % verkleinert, vollflächig), 180 Apple (vollflächig) und 32 (Favicon). Dieselbe Grafik steht als `LOGO_SVG` in `js/app.js`.
 
 ## Begriffs-Quiz
 

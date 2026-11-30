@@ -415,10 +415,13 @@
     ['#/verlauf', 'Fortschritt & Einstellungen'],
   ];
 
+  // Logo: Katze auf dem Monitor (gleiche Grafik wie icons/icon.svg)
+  const LOGO_SVG = '<svg class="brand-logo" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22" fill="#1f5fbf"/><rect x="16" y="42" width="68" height="40" rx="5" fill="none" stroke="#fff" stroke-width="5"/><rect x="45" y="82" width="10" height="6" fill="#fff"/><rect x="34" y="88" width="32" height="4" rx="2" fill="#fff"/><path d="M27 56 L34 61.5 L27 67" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="37.5" y="65.3" width="9" height="3.4" rx="1.4" fill="#fff"/><path d="M51 21 L52 12 L57 18 Z M63 21 L62 12 L57 18 Z" fill="#fff"/><circle cx="57" cy="24" r="7.5" fill="#fff"/><path d="M49 42 C48 33 52 29 58 29 C65 29 68 34 67 42 Z" fill="#fff"/><path d="M66 41 C71 44 72 52 69 58" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg>';
+
   /** Kopfbereich mit Reitern – wird auch vom Quiz verwendet. */
   AP1.nav = function (active) {
     return `<header class="topnav">
-      <a class="brand" href="#/">AP1-Trainer<span class="netbadge" title="Keine Internetverbindung – die App läuft aus dem Offline-Speicher">offline</span></a>
+      <a class="brand" href="#/">${LOGO_SVG}<span>AP1-Trainer</span><span class="netbadge" title="Keine Internetverbindung – die App läuft aus dem Offline-Speicher">offline</span></a>
       <nav class="maintabs">${TABS.map(([href, label]) => `<a href="${href}" class="${href === active ? 'active' : ''}">${label}</a>`).join('')}</nav>
       ${displayBtn()}
     </header>`;
@@ -467,12 +470,29 @@
       data.settings = Object.assign({}, data.settings, { display: pref });
       save();
       AP1.display.apply(pref);
+      fitNav();
       dlg.wrap.querySelectorAll(`input[name="${r.name}"]`).forEach((x) => x.closest('.seg').classList.toggle('on', x.checked));
     });
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-display]')) { e.preventDefault(); displayDialog(); }
   });
+
+  /** Kopfzeile an den Platz anpassen: zweireihig bzw. als Raster, wenn die Reiter nicht in eine Reihe passen. */
+  function fitNav() {
+    const nav = app.querySelector('.topnav');
+    if (!nav) return;
+    nav.classList.remove('nav-stack', 'nav-grid');
+    const tabs = nav.querySelector('.maintabs'), brand = nav.querySelector('.brand'), aa = nav.querySelector('.dispbtn');
+    if (!tabs || !brand || getComputedStyle(tabs).display === 'grid') return; // Handy: Raster per CSS
+    const overflow = () => tabs.scrollWidth > tabs.clientWidth + 1;
+    const wrapped = (el) => el && el.offsetTop > brand.offsetTop + brand.offsetHeight / 2;
+    if (!overflow() && !wrapped(tabs) && !wrapped(aa)) return;
+    nav.classList.add('nav-stack');
+    if (overflow()) nav.classList.add('nav-grid');
+  }
+  new MutationObserver(fitNav).observe(app, { childList: true });
+  window.addEventListener('resize', fitNav);
 
   function currentTab() {
     const h = location.hash || '#/';
@@ -496,17 +516,27 @@
 
   /** Gruppen der Themen-Trainings. Ein neues Training ohne Eintrag landet unter „Weitere Trainings“. */
   const TRAINING_GROUPS = [
-    { icon: '🌐', name: 'Netzwerk', ids: ['training-subnetting', 'training-ipv6', 'training-netzwerk', 'training-zahlensysteme'] },
-    { icon: '🖥️', name: 'Hardware & Rechnen', ids: ['training-hardware', 'training-peripherie', 'training-datenmengen', 'training-raid', 'training-energie', 'training-kaufmaennisch'] },
-    { icon: '📋', name: 'Projekt & Software', ids: ['training-netzplan', 'training-sql', 'training-programm', 'training-software'] },
-    { icon: '🔒', name: 'Sicherheit, Recht & Wirtschaft', ids: ['training-sicherheit', 'training-recht', 'training-wirtschaft'] },
+    { icon: 'netz', name: 'Netzwerk', ids: ['training-subnetting', 'training-ipv6', 'training-netzwerk', 'training-zahlensysteme'] },
+    { icon: 'chip', name: 'Hardware & Rechnen', ids: ['training-hardware', 'training-peripherie', 'training-datenmengen', 'training-raid', 'training-energie', 'training-kaufmaennisch'] },
+    { icon: 'code', name: 'Projekt & Software', ids: ['training-netzplan', 'training-sql', 'training-programm', 'training-software'] },
+    { icon: 'schild', name: 'Sicherheit, Recht & Wirtschaft', ids: ['training-sicherheit', 'training-recht', 'training-wirtschaft'] },
   ];
+  // Linien-Symbole der Trainingsgruppen (Farbe über currentColor)
+  const GROUP_ICONS = {
+    netz: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5 6.8 17M12 11.5l5.2 5.5"/>',
+    chip: '<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+    code: '<path d="M8 7 3 12l5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+    schild: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+  };
+  const groupIcon = (k) => `<svg class="gicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${GROUP_ICONS[k] || GROUP_ICONS.plus}</svg>`;
+
   function trainingGroups() {
     const all = AP1.sets.filter((s) => s.kind !== 'exam');
     const groups = TRAINING_GROUPS.map((g) => ({ icon: g.icon, name: g.name, sets: g.ids.map((id) => all.find((s) => s.id === id)).filter(Boolean) }));
     const known = new Set(TRAINING_GROUPS.flatMap((g) => g.ids));
     const rest = all.filter((s) => !known.has(s.id));
-    if (rest.length) groups.push({ icon: '➕', name: 'Weitere Trainings', sets: rest });
+    if (rest.length) groups.push({ icon: 'plus', name: 'Weitere Trainings', sets: rest });
     return groups.filter((g) => g.sets.length);
   }
 
@@ -1028,7 +1058,7 @@
           ['📝', 'Test', ['ohne Zeitlimit', 'Auswertung am Ende']],
           ['💡', 'Üben', ['Lösung und Lösungsweg nach jeder Teilaufgabe']],
         ], '👥 Gemeinsames Training für eine Gruppe erstellen')}
-        ${trainingGroups().map((g) => `<h2 class="setgroup"><span aria-hidden="true">${g.icon}</span> ${esc(g.name)}</h2>
+        ${trainingGroups().map((g) => `<h2 class="setgroup">${groupIcon(g.icon)} ${esc(g.name)}</h2>
           <div class="setlist">${g.sets.map((set) => setRow(set, weakTopicOf(set.id, stats))).join('')}</div>`).join('')}`;
       return;
     }
