@@ -124,7 +124,8 @@ function renderPart(att, t, p, forceChecked) {
     ? (flagged ? '<span class="badge warn" title="Diese Teilaufgabe hatten Sie als unsicher markiert">⚑ markiert</span>' : '')
     : `<button class="flagbtn ${flagged ? 'on' : ''}" data-act="flag" data-t="${t.id}" data-p="${p.id}" aria-pressed="${flagged}" title="Als unsicher markieren, um später darauf zurückzukommen">⚑ ${flagged ? 'Markiert' : 'Markieren'}</button>`;
   const full = checked && !r.pending && r.score >= r.max;
-  return `<section class="part ${flagged ? 'flagged' : ''}${full ? ' res-full' : ''}" id="part-${t.id}-${p.id}" data-t="${t.id}" data-p="${p.id}">
+  const noAbbr = abbrAllowed(att) ? spoilerAbbrs(p) : [];
+  return `<section class="part ${flagged ? 'flagged' : ''}${full ? ' res-full' : ''}" id="part-${t.id}-${p.id}" data-t="${t.id}" data-p="${p.id}"${noAbbr.length ? ` data-noabbr="${noAbbr.join(',')}"` : ''}>
     <header><span class="plabel">${esc(p.label)}</span><span class="muted">${pts(p.points)} ${p.points === 1 ? 'Punkt' : 'Punkte'}</span>${scoreBadge}<span class="flagslot">${flagBtn}</span></header>
     <div class="prompt">${p.prompt}</div>
     ${p.figure ? `<div class="figure">${p.figure}</div>` : ''}
@@ -203,7 +204,10 @@ function rerenderPart(att, tid, pid, forceChecked) {
   const inst = getInstance(att);
   const { t, p } = findPart(inst, tid, pid);
   const el = document.getElementById(`part-${tid}-${pid}`);
-  if (el && t && p) el.outerHTML = renderPart(att, t, p, forceChecked);
+  if (el && t && p) {
+    el.outerHTML = renderPart(att, t, p, forceChecked);
+    if (abbrAllowed(att)) markAbbrs(document.getElementById(`part-${tid}-${pid}`));
+  }
 }
 
 function backLink(att) {
@@ -244,7 +248,8 @@ function renderAttempt(att) {
       ${ti > 0 ? `<button class="btn" data-act="tab" data-i="${ti - 1}">← Aufgabe ${taskNo(inst.tasks[ti - 1], ti - 1)}</button>` : '<span></span>'}
       ${ti < inst.tasks.length - 1 ? `<button class="btn primary" data-act="tab" data-i="${ti + 1}">Aufgabe ${taskNo(inst.tasks[ti + 1], ti + 1)} →</button>` : `<button class="btn primary" data-act="ask-finish">${att.mode === 'exam' ? 'Abgeben' : 'Beenden & auswerten'}</button>`}
     </div>
-    <p class="muted small center">Dezimalzahlen mit Komma oder Punkt eingeben, z. B. 44,53. Tausenderpunkte sind erlaubt, wenn ein Komma folgt (1.234,50). Antworten werden automatisch gespeichert.</p>`;
+    <p class="muted small center">Dezimalzahlen mit Komma oder Punkt eingeben, z. B. 44,53. Tausenderpunkte sind erlaubt, wenn ein Komma folgt (1.234,50). Antworten werden automatisch gespeichert.${keyHint()}</p>`;
+  if (abbrAllowed(att)) markAbbrs(app);
 
   // Handy: bei vielen Aufgaben die aktive in der seitlich scrollbaren Reiterzeile sichtbar machen
   const tabRow = app.querySelector('.tabs'), activeTab = tabRow && tabRow.querySelector('.tab.active');

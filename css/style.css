@@ -651,6 +651,19 @@ body.calc-open .wrap { padding-bottom: 440px; }
   .rtask > summary .task-title { font-size: 1rem; }
 }
 
+/* Erklärte Abkürzungen und Tastenkürzel */
+abbr.abbr { text-decoration: underline dotted var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1.5px; cursor: help; }
+abbr.abbr:hover { color: var(--accent); }
+.abbr-pop { position: fixed; z-index: 60; max-width: min(22rem, calc(100vw - 16px)); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.2); padding: .55rem .75rem; font-size: .9rem; line-height: 1.4; }
+.abbr-pop span { display: block; margin-top: .25rem; color: var(--muted); font-size: .85rem; }
+kbd { display: inline-block; min-width: 1.5em; padding: .05em .4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); font: 600 .8em/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; text-align: center; color: var(--text); }
+.keyhint { display: block; margin-top: .3rem; }
+.keyhint .linkbtn { font-size: inherit; padding: 0 .2rem; }
+.kbd-group { font-size: .95rem; margin: .8rem 0 .3rem; }
+.kbd-table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.kbd-table td { padding: .3rem .4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.kbd-table td:first-child { white-space: nowrap; width: 10.5rem; }
+
 /* Prüfungsmix */
 .setrow-mix { border-style: dashed; border-color: var(--accent); }
 .mixnote { background: var(--surface); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 1rem; }

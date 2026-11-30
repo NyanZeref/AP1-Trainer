@@ -156,6 +156,7 @@ function renderResult(att) {
     ${mixNote(inst)}
     ${inst.intro ? `<details class="scenario"><summary>Ausgangssituation</summary>${inst.intro}</details>` : ''}
     ${resultTasksHtml(att, inst)}`;
+  markAbbrs(app);
 }
 
 /* Aufgaben in der Auswertung: einklappbar, Filter „Nur Fehler“ (gilt für die laufende Sitzung) */

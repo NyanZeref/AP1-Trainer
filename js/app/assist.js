@@ -1,0 +1,192 @@
+/*
+ * AP1-Trainer – Oberfläche: Lernhilfen – erklärte Abkürzungen im Text und Tastenkürzel.
+ *
+ * Die Dateien in js/app/ sind klassische Skripte und teilen sich einen gemeinsamen
+ * Gültigkeitsbereich; die Reihenfolge steht in index.html (state.js zuerst, main.js zuletzt).
+ */
+'use strict';
+
+/* ------------------------------------------------------------ Abkürzungen erklären
+ * Bekannte Abkürzungen aus dem Begriffs-Quiz werden in Aufgabentexten, Lösungen und
+ * Lösungswegen gestrichelt unterstrichen; Antippen zeigt Langform und Erklärung.
+ * Nicht während einer laufenden Klausur – dort soll es kein Spickzettel sein.
+ */
+const ABBR_SKIP = new Set(['AG', 'OHG', 'KG', 'GbR', 'UG', 'GmbH']); // Rechtsformen in Firmennamen – nur Unruhe
+// Gleiche Buchstaben, andere Bedeutung: hier nicht erklären
+const ABBR_NOT_BEFORE = { TCO: /^\s*Certified/ };
+const HEX_ONLY = /^[A-F]+$/;                       // „AD“, „CA“ können auch Hexadezimalzahlen sein
+const HEX_CONTEXT = /[01]{4}|0x|hexadezimal|→/i;
+let abbrIndex = null;
+
+function abbrData() {
+  if (abbrIndex) return abbrIndex;
+  const terms = (AP1.quizTerms || []).filter((t) => !ABBR_SKIP.has(t.abbr));
+  const map = new Map(terms.map((t) => [t.abbr, t]));
+  const alts = [...map.keys()].sort((a, b) => b.length - a.length).map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  // Nur ganze Wörter: davor und danach kein Buchstabe und keine Ziffer (Bindestrich ist erlaubt: „IP-Adresse“)
+  const re = new RegExp(`(?<![A-Za-z0-9ÄÖÜäöüß])(${alts.join('|')})(?![A-Za-z0-9ÄÖÜäöüß])`, 'g');
+  abbrIndex = { map, re };
+  return abbrIndex;
+}
+
+/**
+ * Abkürzungen, deren Erklärung die Lösung dieser Teilaufgabe verraten würde
+ * (z. B. „Wofür steht SMART?“): Langform steckt in Musterlösung oder Antwortmöglichkeiten.
+ * Diese werden im Aufgabentext nicht markiert – im Lösungsweg nach dem Prüfen schon.
+ */
+function spoilerAbbrs(p) {
+  if (!AP1.quizTerms) return [];
+  const answer = p.fields.map((fd) => [fd.solution, fd.display, fd.example, (fd.accept || []).join(' '), (fd.options || []).join(' '), Array.isArray(fd.answer) ? '' : typeof fd.answer === 'string' ? fd.answer : '']
+    .filter(Boolean).join(' ')).join(' ').replace(/<[^>]+>/g, ' ').toLowerCase();
+  if (!answer.trim()) return [];
+  const { map, re } = abbrData();
+  const found = new Set();
+  const prompt = String(p.prompt || '').replace(/<[^>]+>/g, ' ');
+  re.lastIndex = 0;
+  let m;
+  while ((m = re.exec(prompt))) found.add(m[1]);
+  return [...found].filter((abbr) => {
+    const long = map.get(abbr).long.toLowerCase();
+    if (answer.includes(long)) return true;
+    const words = long.split(/[^a-zäöüß]+/).filter((w) => w.length >= 4);
+    const hits = words.filter((w) => answer.includes(w)).length;
+    return words.length > 0 && hits >= Math.min(2, words.length);
+  });
+}
+
+/** Darf in diesem Durchgang erklärt werden? (nicht in einer laufenden Klausur) */
+const abbrAllowed = (att) => !!att && (att.mode !== 'exam' || !!att.finishedAt);
+
+const ABBR_SCOPE = '.prompt, .task-intro, .scenario, .explain, .solution';
+const ABBR_NOT_IN = 'code, pre, a, button, abbr, input, select, option, textarea, label, svg, .kwmatch, .fb';
+
+/** Markiert Abkürzungen in einem Bereich – je Teilaufgabe bzw. Textblock jede nur einmal. */
+function markAbbrs(root) {
+  if (!root || !AP1.quizTerms) return;
+  const { map, re } = abbrData();
+  const scopes = root.matches && root.matches(ABBR_SCOPE) ? [root] : [...root.querySelectorAll(ABBR_SCOPE)];
+  const seenBy = new Map();
+  scopes.forEach((scope) => {
+    const group = scope.closest('.part, .scenario, .task-intro') || scope;
+    if (!seenBy.has(group)) seenBy.set(group, new Set());
+    const seen = seenBy.get(group);
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement && n.parentElement.closest(ABBR_NOT_IN) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((node) => {
+      const text = node.nodeValue;
+      re.lastIndex = 0;
+      let m, last = 0;
+      const frag = document.createDocumentFragment();
+      let changed = false;
+      const spoilers = scope.matches('.prompt') && group.dataset.noabbr ? group.dataset.noabbr.split(',') : [];
+      while ((m = re.exec(text))) {
+        const abbr = m[1];
+        if (seen.has(abbr) || spoilers.includes(abbr)) continue;
+        if (ABBR_NOT_BEFORE[abbr] && ABBR_NOT_BEFORE[abbr].test(text.slice(m.index + abbr.length))) continue;
+        if (HEX_ONLY.test(abbr) && HEX_CONTEXT.test(text)) continue;
+        seen.add(abbr);
+        const t = map.get(abbr);
+        frag.append(text.slice(last, m.index));
+        const el = document.createElement('abbr');
+        el.className = 'abbr';
+        el.title = t.long;
+        el.dataset.abbr = abbr;
+        el.textContent = abbr;
+        frag.append(el);
+        last = m.index + abbr.length;
+        changed = true;
+      }
+      if (!changed) return;
+      frag.append(text.slice(last));
+      node.replaceWith(frag);
+    });
+  });
+}
+
+let abbrPop = null;
+function closeAbbr() { if (abbrPop) { abbrPop.remove(); abbrPop = null; } }
+function openAbbr(el) {
+  closeAbbr();
+  const t = abbrData().map.get(el.dataset.abbr);
+  if (!t) return;
+  abbrPop = document.createElement('div');
+  abbrPop.className = 'abbr-pop';
+  abbrPop.setAttribute('role', 'tooltip');
+  abbrPop.innerHTML = `<strong>${esc(t.abbr)}</strong> – ${esc(t.long)}<span>${esc(t.info)}</span>`;
+  document.body.appendChild(abbrPop);
+  const r = el.getBoundingClientRect(), w = abbrPop.offsetWidth, h = abbrPop.offsetHeight;
+  const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  const top = r.bottom + h + 12 > window.innerHeight ? r.top - h - 8 : r.bottom + 8;
+  abbrPop.style.left = left + 'px';
+  abbrPop.style.top = top + 'px';
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest && e.target.closest('abbr.abbr');
+  if (el) { e.preventDefault(); if (abbrPop && abbrPop.dataset.for === el.dataset.abbr) closeAbbr(); else { openAbbr(el); if (abbrPop) abbrPop.dataset.for = el.dataset.abbr; } return; }
+  if (!(e.target.closest && e.target.closest('.abbr-pop'))) closeAbbr();
+});
+window.addEventListener('scroll', closeAbbr, { passive: true });
+window.addEventListener('hashchange', closeAbbr);
+
+/* ------------------------------------------------------------ Tastenkürzel (PC) */
+const SHORTCUTS = [
+  ['Prüfung und Training', [['← / →', 'Vorherige / nächste Aufgabe'], ['Enter', 'Im Übungsmodus: Antwort der Teilaufgabe prüfen · in der Klausur: zum nächsten Feld'], ['Strg + Enter', 'Dasselbe in mehrzeiligen Freitext-Feldern']]],
+  ['Begriffs-Quiz', [['1 – 4', 'Antwort wählen'], ['Leertaste / Enter', 'Karteikarte umdrehen'], ['Enter', 'Nächste Frage']]],
+  ['Überall', [['?', 'Diese Übersicht anzeigen'], ['Esc', 'Fenster schließen']]],
+];
+function shortcutsDialog() {
+  showDialog({
+    title: 'Tastenkürzel',
+    body: SHORTCUTS.map(([group, rows]) => `<h3 class="kbd-group">${group}</h3><table class="kbd-table">${rows.map(([k, d]) => `<tr><td>${k.split(' / ').map((x) => x.split(' + ').map((y) => `<kbd>${esc(y)}</kbd>`).join(' + ')).join(' / ')}</td><td>${d}</td></tr>`).join('')}</table>`).join(''),
+    buttons: [{ label: 'Schließen', primary: true, run: () => {} }],
+  });
+}
+
+const FIELD_SEL = 'input[data-k]:not([type=checkbox]):not([disabled]), textarea[data-k]:not([disabled]), select[data-k]:not([disabled])';
+
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.isComposing || document.querySelector('.dlg-backdrop')) return;
+  if (e.key === 'Escape') closeAbbr();
+  const att = currentAttempt();
+  const working = !!att && !att.finishedAt && /^#\/a\//.test(location.hash);
+  const t = e.target;
+  const typing = !!(t && t.matches && t.matches('input, textarea, select, [contenteditable="true"]'));
+
+  // Enter in einem Antwortfeld
+  if (working && typing && e.key === 'Enter' && t.matches(FIELD_SEL)) {
+    if (t.tagName === 'SELECT') return;
+    if (t.tagName === 'TEXTAREA' && !(e.ctrlKey || e.metaKey)) return; // normaler Zeilenumbruch
+    const part = t.closest('.part');
+    const check = att.mode === 'practice' && part && part.querySelector('[data-act=check]');
+    e.preventDefault();
+    if (check) {
+      const id = part.id;
+      check.click();
+      // danach zur ersten Eingabe der nächsten Teilaufgabe
+      const fresh = document.getElementById(id);
+      let next = fresh && fresh.nextElementSibling;
+      while (next && !next.querySelector(FIELD_SEL)) next = next.nextElementSibling;
+      if (next) next.querySelector(FIELD_SEL).focus();
+      return;
+    }
+    const fields = [...app.querySelectorAll(FIELD_SEL)];
+    const i = fields.indexOf(t);
+    if (i >= 0 && fields[i + 1]) fields[i + 1].focus();
+    return;
+  }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '?') { e.preventDefault(); shortcutsDialog(); return; }
+  if (working && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    const tabs = app.querySelectorAll('.tabs .tab');
+    const n = (att.ui.task || 0) + (e.key === 'ArrowRight' ? 1 : -1);
+    if (tabs[n]) { e.preventDefault(); tabs[n].click(); }
+  }
+});
+
+/** Hinweis unter der Aufgabe – nur auf Geräten mit Maus/Tastatur. */
+const keyHint = () => (window.matchMedia && window.matchMedia('(pointer: fine)').matches
+  ? ' <span class="keyhint">Tastenkürzel: <kbd>←</kbd> <kbd>→</kbd> Aufgabe wechseln · <kbd>Enter</kbd> prüfen · <button type="button" class="linkbtn" data-keys>alle anzeigen (<kbd>?</kbd>)</button></span>' : '');
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-keys]')) shortcutsDialog(); });

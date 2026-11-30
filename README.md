@@ -46,6 +46,7 @@ js/app/                    Oberfläche, aufgeteilt nach Bereichen (klassische Sk
   info.js                  Über & Datenschutz, App-Installation, Offline
   exam.js                  Bearbeitung: Felder, Teilaufgaben, Markierungen, Fehler melden
   result.js                Auswertung, Zeiteinteilung, Notenschlüssel
+  assist.js                Lernhilfen: erklärte Abkürzungen (nicht in laufender Klausur, mit Spoiler-Schutz), Tastenkürzel
   main.js                  Routing und Ereignisse (startet die App, muss zuletzt geladen werden)
 ```
 
