@@ -76,7 +76,9 @@ body {
 h1, h2, h3 { line-height: 1.25; }
 h2 { font-size: 1.3rem; margin: 2rem 0 .75rem; }
 a { color: var(--accent); }
-code { background: var(--surface-2); padding: .1em .35em; border-radius: 4px; font-size: .92em; word-break: break-all; }
+/* Code-Schnipsel (IP-Adressen, Befehle) als Einheit: passen sie nicht ans Zeilenende, rutschen sie ganz in die nächste Zeile.
+   Nur wenn ein Schnipsel breiter als die ganze Zeile ist (z. B. lange IPv6-Adresse auf dem Handy), bricht er innen um. */
+code { display: inline-block; max-width: 100%; vertical-align: bottom; background: var(--surface-2); padding: .1em .35em; border-radius: 4px; font-size: .92em; overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 .small { font-size: .88rem; }
 .center { text-align: center; }
