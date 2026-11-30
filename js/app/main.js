@@ -101,6 +101,13 @@ app.addEventListener('change', (e) => {
     rerenderPart(att, tid, pid, !!att.finishedAt);
     const sum = document.getElementById('summary');
     if (sum) sum.innerHTML = summaryHtml(att, getInstance(att));
+    if (att.finishedAt) {
+      // Unter „Nur Fehler“ nichts unter dem Finger verschwinden lassen – bis zum nächsten Umschalten
+      const part = document.getElementById(`part-${tid}-${pid}`), task = document.getElementById('task-' + tid);
+      if (part) part.classList.add('res-keep');
+      if (task) task.classList.add('res-keep');
+      syncResultTasks(att);
+    }
     window.scrollTo(0, scrollY);
     return;
   }
@@ -236,8 +243,14 @@ app.addEventListener('click', (e) => {
     }
     return;
   }
+  if (act === 'rfilter') { setResultFilter(el.dataset.v === 'wrong'); return; }
+  if (act === 'rexpand') { app.querySelectorAll('.rtask').forEach((d) => { d.open = el.dataset.v === 'open'; }); return; }
   if (act === 'jumppart') {
     const target = document.getElementById(`part-${el.dataset.t}-${el.dataset.p}`);
+    if (target && target.closest('.rtask')) {
+      if (!target.offsetParent && resultView.onlyWrong) setResultFilter(false); // ausgeblendet durch Filter
+      target.closest('.rtask').open = true;
+    }
     if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); target.classList.add('pulse'); setTimeout(() => target.classList.remove('pulse'), 1500); }
     return;
   }
@@ -252,7 +265,11 @@ app.addEventListener('click', (e) => {
   if (act === 'jump') {
     e.preventDefault();
     const target = document.getElementById('task-' + el.dataset.id);
-    if (target) target.scrollIntoView({ behavior: 'smooth' });
+    if (target) {
+      if (target.tagName === 'DETAILS') target.open = true;
+      if (!target.offsetParent && resultView.onlyWrong) setResultFilter(false);
+      target.scrollIntoView({ behavior: 'smooth' });
+    }
     return;
   }
   if (act === 'delete') {

@@ -149,14 +149,72 @@ function renderResult(att) {
       <a href="${backLink(att)}" class="back">← Übersicht</a>
       <div class="bar-title">Auswertung: ${esc(inst.title)} <span class="badge">${modeBadge(att)}</span>${extraBadge(att)}${inst.mix ? ' <span class="badge mixbadge" title="Aufgaben aus verschiedenen Prüfungen">🔀 Mix</span>' : ''}${att.group ? ` <span class="badge">👥 ${variantCode(att.seed)}</span>` : ''}</div>
       ${displayBtn()}
-      ${isReview(att) ? '' : '<button class="btn" data-act="share">🔗 Variante teilen</button>'}
-      <button class="btn" data-act="start" data-set="${esc(att.setId)}" data-mode="${att.mode}">Neuer Durchgang</button>
+      ${isReview(att) ? '' : '<button class="btn" data-act="share">🔗 <span class="lbl-long">Variante teilen</span><span class="lbl-short">Teilen</span></button>'}
+      <button class="btn" data-act="start" data-set="${esc(att.setId)}" data-mode="${att.mode}"><span class="lbl-long">Neuer Durchgang</span><span class="lbl-short">Neu</span></button>
     </div>
     <section id="summary" class="summary">${summaryHtml(att, inst)}</section>
     ${mixNote(inst)}
     ${inst.intro ? `<details class="scenario"><summary>Ausgangssituation</summary>${inst.intro}</details>` : ''}
-    ${inst.tasks.map((t) => `
-      <h2 class="task-title" id="task-${t.id}">${esc(t.title)} <span class="muted">(${t.points} Punkte)</span></h2>
-      ${t.intro ? `<div class="task-intro">${t.intro}</div>` : ''}
-      ${renderParts(att, t, true)}`).join('')}`;
+    ${resultTasksHtml(att, inst)}`;
+}
+
+/* Aufgaben in der Auswertung: einklappbar, Filter „Nur Fehler“ (gilt für die laufende Sitzung) */
+const resultView = { onlyWrong: false };
+
+function taskResultClass(tr) {
+  return tr.pending ? 'warn' : tr.score >= tr.max ? 'ok' : tr.score > 0 ? 'partial' : 'wrong';
+}
+
+function resultTasksHtml(att, inst) {
+  const r = attemptResult(att, inst);
+  const { keys } = wrongParts(att, inst);
+  const only = resultView.onlyWrong;
+  return `<div class="rtools">
+      <h2>Aufgaben und Lösungen</h2>
+      <div class="rtools-actions">
+        <div class="rfilter" role="group" aria-label="Teilaufgaben anzeigen">
+          <button type="button" class="${only ? '' : 'on'}" data-act="rfilter" data-v="all" aria-pressed="${!only}">Alle</button>
+          <button type="button" class="${only ? 'on' : ''}" data-act="rfilter" data-v="wrong" aria-pressed="${only}">Nur Fehler <span class="rcount">(${keys.length})</span></button>
+        </div>
+        <span class="rexpand"><button type="button" class="linkbtn" data-act="rexpand" data-v="open">Alle aufklappen</button><button type="button" class="linkbtn" data-act="rexpand" data-v="close">Alle zuklappen</button></span>
+      </div>
+    </div>
+    <div class="rtasks${only ? ' only-wrong' : ''}">
+      ${inst.tasks.map((t, i) => {
+        const tr = r.tasks[i];
+        const full = tr.score >= tr.max && !tr.pending;
+        return `<details class="rtask${full ? ' full' : ''}" id="task-${t.id}"${full ? '' : ' open'}>
+          <summary><h2 class="task-title">${esc(t.title)}</h2><span class="badge rtask-pts ${taskResultClass(tr)}">${pts(tr.score)} / ${tr.max} P.</span></summary>
+          <div class="rtask-body">${t.intro ? `<div class="task-intro">${t.intro}</div>` : ''}${renderParts(att, t, true)}</div>
+        </details>`;
+      }).join('')}
+      <p class="rnone">✓ Keine Fehler – alle Teilaufgaben mit voller Punktzahl.</p>
+    </div>`;
+}
+
+/** Nach einer Selbstbewertung: Punkte der Aufgaben und Fehlerzahl aktualisieren (ohne die Seite neu aufzubauen). */
+function syncResultTasks(att) {
+  const inst = getInstance(att);
+  const r = attemptResult(att, inst);
+  inst.tasks.forEach((t, i) => {
+    const el = document.getElementById('task-' + t.id);
+    if (!el) return;
+    const tr = r.tasks[i];
+    el.classList.toggle('full', tr.score >= tr.max && !tr.pending);
+    const b = el.querySelector('.rtask-pts');
+    if (b) { b.className = 'badge rtask-pts ' + taskResultClass(tr); b.textContent = `${pts(tr.score)} / ${tr.max} P.`; }
+  });
+  const c = app.querySelector('.rcount');
+  if (c) c.textContent = `(${wrongParts(att, inst).keys.length})`;
+}
+
+/** Filter umschalten; „Nur Fehler“ öffnet alle Aufgaben mit Fehlern. */
+function setResultFilter(onlyWrong) {
+  resultView.onlyWrong = onlyWrong;
+  const box = app.querySelector('.rtasks');
+  if (!box) return;
+  box.classList.toggle('only-wrong', onlyWrong);
+  box.querySelectorAll('.res-keep').forEach((x) => x.classList.remove('res-keep'));
+  app.querySelectorAll('[data-act=rfilter]').forEach((b) => { const on = (b.dataset.v === 'wrong') === onlyWrong; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  if (onlyWrong) box.querySelectorAll('.rtask:not(.full)').forEach((d) => { d.open = true; });
 }

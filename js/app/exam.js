@@ -123,7 +123,8 @@ function renderPart(att, t, p, forceChecked) {
   const flagBtn = att.finishedAt
     ? (flagged ? '<span class="badge warn" title="Diese Teilaufgabe hatten Sie als unsicher markiert">⚑ markiert</span>' : '')
     : `<button class="flagbtn ${flagged ? 'on' : ''}" data-act="flag" data-t="${t.id}" data-p="${p.id}" aria-pressed="${flagged}" title="Als unsicher markieren, um später darauf zurückzukommen">⚑ ${flagged ? 'Markiert' : 'Markieren'}</button>`;
-  return `<section class="part ${flagged ? 'flagged' : ''}" id="part-${t.id}-${p.id}" data-t="${t.id}" data-p="${p.id}">
+  const full = checked && !r.pending && r.score >= r.max;
+  return `<section class="part ${flagged ? 'flagged' : ''}${full ? ' res-full' : ''}" id="part-${t.id}-${p.id}" data-t="${t.id}" data-p="${p.id}">
     <header><span class="plabel">${esc(p.label)}</span><span class="muted">${pts(p.points)} ${p.points === 1 ? 'Punkt' : 'Punkte'}</span>${scoreBadge}<span class="flagslot">${flagBtn}</span></header>
     <div class="prompt">${p.prompt}</div>
     ${p.figure ? `<div class="figure">${p.figure}</div>` : ''}

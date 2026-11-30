@@ -623,6 +623,34 @@ body.calc-open .wrap { padding-bottom: 440px; }
 .welcome-steps li.done strong { text-decoration: line-through; color: var(--muted); }
 @media (max-width: 760px) { .welcome-steps { grid-template-columns: 1fr; gap: 6px; } }
 
+/* Auswertung: Aufgaben einklappbar, Filter „Nur Fehler“ */
+.rtools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 1.6rem 0 .6rem; }
+.rtools h2 { margin: 0; }
+.rtools-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.rfilter { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.rfilter button { font: inherit; font-size: .9rem; font-weight: 600; border: 0; background: transparent; color: var(--muted); padding: .35rem .9rem; cursor: pointer; }
+.rfilter button.on { background: var(--accent); color: var(--accent-text); }
+.rexpand { display: inline-flex; gap: 10px; }
+.rexpand .linkbtn { font-size: .85rem; }
+.rtask { margin: 0 0 .8rem; }
+.rtask > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; padding: .55rem .8rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.rtask > summary::-webkit-details-marker { display: none; }
+.rtask > summary::before { content: "▶"; color: var(--accent); font-size: .8rem; transition: transform .15s; }
+.rtask[open] > summary::before { transform: rotate(90deg); }
+.rtask > summary .task-title { flex: 1; margin: 0; font-size: 1.1rem; }
+.rtask > summary .badge { flex: none; }
+.rtask-body { padding-top: .6rem; }
+.rnone { display: none; }
+.only-wrong .part.res-full:not(.res-keep), .only-wrong .rtask.full:not(.res-keep) { display: none; }
+.only-wrong:not(:has(.rtask:not(.full), .res-keep)) .rnone { display: block; color: var(--ok); font-weight: 600; }
+.lbl-short { display: none; }
+.bar .btn { flex-direction: row; gap: .3em; }
+@media (max-width: 560px) {
+  .lbl-long { display: none; } .lbl-short { display: inline; }
+  .bar .btn { padding: .4rem .65rem; }
+  .rtask > summary .task-title { font-size: 1rem; }
+}
+
 /* Prüfungsmix */
 .setrow-mix { border-style: dashed; border-color: var(--accent); }
 .mixnote { background: var(--surface); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 1rem; }
