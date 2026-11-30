@@ -494,6 +494,22 @@
     return { best, running };
   }
 
+  /** Gruppen der Themen-Trainings. Ein neues Training ohne Eintrag landet unter „Weitere Trainings“. */
+  const TRAINING_GROUPS = [
+    { icon: '🌐', name: 'Netzwerk', ids: ['training-subnetting', 'training-ipv6', 'training-netzwerk', 'training-zahlensysteme'] },
+    { icon: '🖥️', name: 'Hardware & Rechnen', ids: ['training-hardware', 'training-peripherie', 'training-datenmengen', 'training-raid', 'training-energie', 'training-kaufmaennisch'] },
+    { icon: '📋', name: 'Projekt & Software', ids: ['training-netzplan', 'training-sql', 'training-programm', 'training-software'] },
+    { icon: '🔒', name: 'Sicherheit, Recht & Wirtschaft', ids: ['training-sicherheit', 'training-recht', 'training-wirtschaft'] },
+  ];
+  function trainingGroups() {
+    const all = AP1.sets.filter((s) => s.kind !== 'exam');
+    const groups = TRAINING_GROUPS.map((g) => ({ icon: g.icon, name: g.name, sets: g.ids.map((id) => all.find((s) => s.id === id)).filter(Boolean) }));
+    const known = new Set(TRAINING_GROUPS.flatMap((g) => g.ids));
+    const rest = all.filter((s) => !known.has(s.id));
+    if (rest.length) groups.push({ icon: '➕', name: 'Weitere Trainings', sets: rest });
+    return groups.filter((g) => g.sets.length);
+  }
+
   /** Thema eines Trainings, wenn es laut Analyse eine Schwachstelle ist. */
   function weakTopicOf(setId, stats) {
     const x = stats.find((st) => st.topic.trainings.includes(setId));
@@ -523,10 +539,10 @@
     const badges = [
       resultBadge(best, exam),
       running ? `<a href="#/a/${running.id}" class="badge warn">angefangen – fortsetzen</a>` : '',
-      weak ? `<span class="badge wrong" title="Ihre Prüfungs- und Trainingsergebnisse im Thema „${esc(weak.topic.label)}“ liegen bei ${Math.round(weak.percent)} %">Schwachstelle · ${Math.round(weak.percent)} %</span>` : '',
+      weak ? `<span class="badge wrong" title="Ihre bisherigen Ergebnisse (Prüfungen und Trainings) im Thema „${esc(weak.topic.label)}“ liegen bei ${Math.round(weak.percent)} % – dieses Training hilft dabei.">⚠ ${best ? '' : 'Empfohlen: '}Thema bei ${Math.round(weak.percent)} %</span>` : '',
     ].filter(Boolean).join(' ');
     return `<article class="setrow${set.mix ? ' setrow-mix' : ''}">
-      <div class="setrow-main"><div class="setrow-head"><h3>${set.mix ? '🔀 Prüfungsmix' : esc(set.title)}</h3>${badges}</div><p class="muted small setrow-sub">${esc(setSubtitle(set))}</p></div>
+      <div class="setrow-main"><div class="setrow-head"><h3>${set.mix ? '🔀 Prüfungsmix' : esc(exam ? set.title : set.title.replace(/^Training:\s*/, ''))}</h3>${badges}</div><p class="muted small setrow-sub">${esc(setSubtitle(set))}</p></div>
       <div class="setrow-actions">
         <button class="btn primary" data-act="start" data-set="${esc(set.id)}" data-mode="exam">${exam ? 'Klausur' : 'Test'}<small>${set.durationMin ? withExtra(set.durationMin, extraPct()) + ' Min.' : 'ohne Zeitlimit'}</small></button>
         <button class="btn" data-act="start" data-set="${esc(set.id)}" data-mode="practice">Üben<small>mit Feedback</small></button>
@@ -977,7 +993,8 @@
       app.innerHTML = `${AP1.nav(tab)}${notices}
         <p class="tabintro">Gezieltes Training einzelner Themen. Jede Runde erzeugt neue Aufgaben.</p>
         <p class="groupentry"><button class="linkbtn" data-act="group-new">👥 Gemeinsames Training für eine Gruppe erstellen</button></p>
-        <div class="setlist">${AP1.sets.filter((s) => s.kind !== 'exam').map((set) => setRow(set, weakTopicOf(set.id, stats))).join('')}</div>`;
+        ${trainingGroups().map((g) => `<h2 class="setgroup"><span aria-hidden="true">${g.icon}</span> ${esc(g.name)}</h2>
+          <div class="setlist">${g.sets.map((set) => setRow(set, weakTopicOf(set.id, stats))).join('')}</div>`).join('')}`;
       return;
     }
 
