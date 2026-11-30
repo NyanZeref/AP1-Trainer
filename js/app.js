@@ -516,6 +516,15 @@
     return x && x.rated && x.percent < 50 ? x : null;
   }
 
+  /** Einleitung eines Reiters: eine Zeile, die Modi als Kacheln, darunter der Gruppenlink. */
+  function introHtml(lead, modes, groupLabel) {
+    return `<div class="intro">
+      <p class="intro-lead">${lead}</p>
+      <div class="intro-modes">${modes.map(([icon, name, points]) => `<div class="intro-mode"><strong><span aria-hidden="true">${icon}</span> ${name}</strong><ul>${points.map((x) => `<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>
+      <button class="btn small ghost intro-group" data-act="group-new">${groupLabel}<small>alle bekommen per Link dieselbe Variante</small></button>
+    </div>`;
+  }
+
   /** Untertitel: bei Prüfungen die vier Aufgabenthemen (aus den Aufgabentiteln), sonst die Beschreibung. */
   function setSubtitle(set) {
     if (set.kind === 'exam' && !set.mix) {
@@ -975,8 +984,10 @@
     if (tab === '#/') {
       app.innerHTML = `${AP1.nav(tab)}${notices}
         ${planHtml()}
-        <p class="tabintro">Prüfungssimulationen nach Themen und Aufbau früherer AP1-Prüfungen. Jeder Durchgang erzeugt neue Zahlenwerte. <strong>Klausur</strong>: ${withExtra(90, extraPct())} Minuten${extraPct() ? ` (90 + ${extraPct()} % Nachteilsausgleich – <a href="#/verlauf">ändern</a>)` : ''}, Auswertung mit Note am Ende. <strong>Üben</strong>: ohne Zeitlimit, Lösung nach jeder Teilaufgabe.</p>
-        <p class="groupentry"><button class="linkbtn" data-act="group-new">👥 Gemeinsame Prüfung für eine Gruppe erstellen</button> <span class="muted small">– alle bekommen per Link dieselbe Variante</span></p>
+        ${introHtml('Prüfungen nach Themen und Aufbau früherer AP1 – jeder Durchgang mit neuen Zahlenwerten.', [
+          ['📝', 'Klausur', [`${withExtra(90, extraPct())} Minuten mit Timer${extraPct() ? ` (inkl. ${extraPct()} % Nachteilsausgleich)` : ''}`, 'Auswertung mit Note nach IHK-Schlüssel']],
+          ['💡', 'Üben', ['ohne Zeitlimit', 'Lösung und Lösungsweg nach jeder Teilaufgabe']],
+        ], '👥 Gemeinsame Prüfung für eine Gruppe erstellen')}
         <div class="setlist">
           <article class="setrow setrow-random">
             <div class="setrow-main"><h3>🎲 Zufällige Prüfung</h3><p class="muted small">Eine der ${AP1.sets.filter((s) => s.kind === 'exam' && !s.mix).length} Prüfungen wird zufällig ausgewählt – bevorzugt eine, die Sie noch nicht abgeschlossen haben.</p></div>
@@ -991,8 +1002,10 @@
     if (tab === '#/training') {
       const stats = topicStats();
       app.innerHTML = `${AP1.nav(tab)}${notices}
-        <p class="tabintro">Gezieltes Training einzelner Themen. Jede Runde erzeugt neue Aufgaben.</p>
-        <p class="groupentry"><button class="linkbtn" data-act="group-new">👥 Gemeinsames Training für eine Gruppe erstellen</button></p>
+        ${introHtml('Gezieltes Training einzelner Prüfungsthemen – jede Runde mit neuen Aufgaben.', [
+          ['📝', 'Test', ['ohne Zeitlimit', 'Auswertung am Ende']],
+          ['💡', 'Üben', ['Lösung und Lösungsweg nach jeder Teilaufgabe']],
+        ], '👥 Gemeinsames Training für eine Gruppe erstellen')}
         ${trainingGroups().map((g) => `<h2 class="setgroup"><span aria-hidden="true">${g.icon}</span> ${esc(g.name)}</h2>
           <div class="setlist">${g.sets.map((set) => setRow(set, weakTopicOf(set.id, stats))).join('')}</div>`).join('')}`;
       return;

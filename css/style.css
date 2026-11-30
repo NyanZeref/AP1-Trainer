@@ -94,6 +94,18 @@ code { background: var(--surface-2); padding: .1em .35em; border-radius: 4px; fo
 .maintabs a:hover { color: var(--text); }
 .maintabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
 .tabintro { color: var(--muted); margin: 0 0 1rem; }
+.intro { margin: 0 0 1.1rem; }
+.intro-lead { margin: 0 0 .6rem; color: var(--muted); }
+.intro-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: .7rem; }
+.intro-mode { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .55rem .85rem; }
+.intro-mode strong { display: block; margin-bottom: .15rem; }
+.intro-mode ul { margin: 0; padding-left: 1.1rem; color: var(--muted); font-size: .9rem; }
+.btn.intro-group { flex-direction: row; align-items: baseline; gap: .5em; font-weight: 600; color: var(--accent); }
+.btn.intro-group small::before { content: "– "; }
+@media (max-width: 560px) {
+  .intro-modes { grid-template-columns: 1fr; gap: 6px; }
+  .btn.intro-group small { display: none; }
+}
 .tabintro-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
 
 /* Kompakte Liste der Aufgabensätze */
@@ -307,8 +319,6 @@ table.grade-table tr.mine td { background: var(--accent); color: var(--accent-te
 .info-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .7rem .9rem; margin: .8rem 0; }
 
 /* Gruppen-Links */
-.groupentry { margin: -.4rem 0 1rem; }
-.groupentry .linkbtn { font-weight: 600; }
 .linkbox { display: flex; gap: 8px; margin: .5rem 0; }
 .linkbox input { flex: 1; min-width: 0; font: .85rem ui-monospace, Consolas, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .45rem .6rem; }
 .dlg-field { display: flex; flex-direction: column; gap: 6px; margin: .8rem 0; border: 0; padding: 0; font-weight: 600; }
@@ -553,7 +563,6 @@ body.calc-open .wrap { padding-bottom: 440px; }
   .setrow-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 6px; }
   .setrow-actions .btn { flex-direction: row; flex-wrap: wrap; gap: 0 .35em; min-width: 0; padding: .45rem .5rem; }
   .setrow-actions .btn small::before { content: "· "; }
-  .groupentry .muted { display: none; }
 
   /* „Meine Durchgänge“ als Karten statt breiter Tabelle */
   table.list, table.list tbody { display: block; }
